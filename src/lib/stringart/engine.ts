@@ -1,7 +1,7 @@
 // @ts-nocheck — motor fornecido pelo utilizador; o algoritmo permanece intacto.
 export type Layer = { name: string; hex: string };
 export type Line = { n: number; layer: string; hex: string; from: number; to: number; x1: number; y1: number; x2: number; y2: number };
-export type Params = { pins: number; linesPerLayer: number; opacity: number; sides: number; layers: Layer[] };
+export type Params = { pins: number; totalLines: number; linesPerLayer?: number; opacity: number; sides: number; layers: Layer[] };
 export const PALETTES: Record<string, Layer[]> = {
   pb: [{ name: 'Preto', hex: '#111111' }],
   cmyk: [{ name: 'Amarelo', hex: '#ffed00' }, { name: 'Magenta', hex: '#ec008c' }, { name: 'Ciano', hex: '#00aeef' }, { name: 'Preto', hex: '#111111' }],
@@ -10,7 +10,7 @@ export const PALETTES: Record<string, Layer[]> = {
 const clamp = (v: number) => Math.min(1, Math.max(0, v || 0));
 const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 
-/** Pinos em coordenadas normalizadas [0,1]; sides=0 é círculo. */
+/** Pregos em coordenadas normalizadas [0,1]; sides=0 é círculo. */
 export function pinPositions(pins: number, sides: number): [number, number][] {
   const at = (t: number): [number, number] => {
     const a = t * 2 * Math.PI - Math.PI / 2;
@@ -54,19 +54,23 @@ export function decompose(data: Uint8ClampedArray, layers: Layer[]): Float32Arra
 /** Gerador: produz uma linha de cada vez, para o worker poder pausar. */
 export function* generate(data: Uint8ClampedArray, size: number, p: Params): Generator<Line> {
   if (data.length !== size * size * 4) throw new Error('Imagem com dimensão inválida');
-  if (!(p.pins >= 3 && p.linesPerLayer >= 1 && p.opacity > 0)) throw new Error('Parâmetros inválidos');
-  const pos = pinPositions(p.pins, p.sides), maps = decompose(data, p.layers);
-  const gap = Math.max(2, Math.floor(p.pins / 20));
+  const totalLines = Math.min(15000, Math.max(1, Math.floor(p.totalLines ?? ((p.linesPerLayer ?? 1) * p.layers.length))));
+  const pins = Math.min(500, Math.max(3, Math.floor(p.pins)));
+  if (!(pins >= 3 && totalLines >= 1 && p.opacity > 0 && p.layers.length > 0)) throw new Error('Parâmetros inválidos');
+  const pos = pinPositions(pins, p.sides), maps = decompose(data, p.layers);
+  const gap = Math.max(2, Math.floor(pins / 20));
   let n = 0;
   for (let l = 0; l < p.layers.length; l++) {
     const m = maps[l], recent: number[] = [];
     let cur = 0;
-    for (let s = 0; s < p.linesPerLayer; s++) {
+    const layersLeft = p.layers.length - l;
+    const layerTarget = Math.ceil((totalLines - n) / layersLeft);
+    for (let s = 0; s < layerTarget && n < totalLines; s++) {
       let best = -1, score = 0.01, bestIdx: number[] = [];
-      for (let q = 0; q < p.pins; q++) {
-        const dist = Math.min(Math.abs(q - cur), p.pins - Math.abs(q - cur));
+      for (let q = 0; q < pins; q++) {
+        const dist = Math.min(Math.abs(q - cur), pins - Math.abs(q - cur));
         if (dist < gap || recent.includes(q)) continue;
-        if (p.sides && Math.floor((q * p.sides) / p.pins) === Math.floor((cur * p.sides) / p.pins)) continue;
+        if (p.sides && Math.floor((q * p.sides) / pins) === Math.floor((cur * p.sides) / pins)) continue;
         const x = pos[cur][0] * (size - 1), y = pos[cur][1] * (size - 1);
         const dx = pos[q][0] * (size - 1) - x, dy = pos[q][1] * (size - 1) - y;
         const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
