@@ -91,7 +91,7 @@ export async function processImage(source: ImageSource, settings: ImageSettings)
       const pixel = y * size + x;
       const center = luminanceAt(pixel);
       const blur = (luminanceAt(pixel - 1) + luminanceAt(pixel + 1) + luminanceAt(pixel - size) + luminanceAt(pixel + size)) / 4;
-      const detail = (center - blur) * 0.32;
+      const detail = (center - blur) * 0.55;
       const offset = pixel * 4;
       data[offset] = channel((source[offset] ?? 0) + detail);
       data[offset + 1] = channel((source[offset + 1] ?? 0) + detail);
