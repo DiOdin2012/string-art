@@ -82,7 +82,7 @@ export function* generate(data: Uint8ClampedArray, size: number, p: Params): Gen
         // píxeis de centenas de candidatos. O percurso vencedor é atualizado por
         // inteiro mais abaixo, mantendo a precisão do residual.
         let sum = 0;
-        const samples = Math.min(128, steps + 1);
+        const samples = Math.min(72, steps + 1);
         for (let k = 0; k < samples; k++) {
           const t = samples === 1 ? 0 : k / (samples - 1);
           const i = Math.round(y + dy * t) * size + Math.round(x + dx * t);
