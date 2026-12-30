@@ -48,9 +48,9 @@ const DEFAULT_PARAMS: ProjectParams = {
   linesPerLayer: 3000,
   opacity: 0.22,
   sides: 0,
-  layers: PALETTES['quente'] ?? [],
+  layers: PALETTES['cmyk'] ?? [],
   diameterMm: 300,
-  palette: 'quente',
+  palette: 'cmyk',
 };
 const DEFAULT_HALLMARK: Hallmark = {
   enabled: false,
