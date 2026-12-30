@@ -54,7 +54,7 @@ export function decompose(data: Uint8ClampedArray, layers: Layer[]): Float32Arra
 /** Gerador: produz uma linha de cada vez, para o worker poder pausar. */
 export function* generate(data: Uint8ClampedArray, size: number, p: Params): Generator<Line> {
   if (data.length !== size * size * 4) throw new Error('Imagem com dimensão inválida');
-  const totalLines = Math.min(15000, Math.max(1, Math.floor(p.totalLines ?? ((p.linesPerLayer ?? 1) * p.layers.length))));
+  const totalLines = Math.min(85000, Math.max(1, Math.floor(p.totalLines ?? ((p.linesPerLayer ?? 1) * p.layers.length))));
   const pins = Math.min(500, Math.max(3, Math.floor(p.pins)));
   if (!(pins >= 3 && totalLines >= 1 && p.opacity > 0 && p.layers.length > 0)) throw new Error('Parâmetros inválidos');
   const pos = pinPositions(pins, p.sides), maps = decompose(data, p.layers);
