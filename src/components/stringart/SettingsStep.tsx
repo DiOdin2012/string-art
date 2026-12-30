@@ -71,23 +71,23 @@ export function SettingsStep({ params, onParams, onBack, onGenerate, generating 
       <section className="space-y-7 rounded-2xl bg-card p-5 sm:p-7">
         <RangeField
           id="pins"
-          label="Pinos"
+          label="Pregos"
           value={params.pins}
           min={120}
-          max={360}
+          max={500}
           step={1}
           onChange={(pins) => update({ pins })}
-          hint="Mais pinos permitem percursos mais precisos à volta da moldura."
+          hint="Até 500 pregos permitem percursos mais precisos à volta da moldura."
         />
         <RangeField
-          id="lines-per-layer"
-          label="Linhas por cor"
-          value={params.linesPerLayer}
+          id="total-lines"
+          label="Linhas totais"
+          value={params.totalLines}
           min={100}
-          max={3000}
+          max={15000}
           step={1}
-          onChange={(linesPerLayer) => update({ linesPerLayer })}
-          hint="É o máximo por camada; uma camada pode terminar mais cedo quando já estiver coberta."
+          onChange={(totalLines) => update({ totalLines })}
+          hint="Limite global para todas as cores, ajustável até 15 000 linhas."
         />
         <RangeField
           id="opacity"
@@ -121,7 +121,7 @@ export function SettingsStep({ params, onParams, onBack, onGenerate, generating 
       </section>
 
       <div className="rounded-2xl border border-border p-5 text-sm leading-relaxed text-muted-foreground">
-        <strong className="font-medium text-foreground">Resumo:</strong> {params.layers.length} {params.layers.length === 1 ? 'camada' : 'camadas'}, até {params.layers.length * params.linesPerLayer} linhas, {params.pins} pinos e {params.diameterMm} mm de diâmetro.
+        <strong className="font-medium text-foreground">Resumo:</strong> {params.layers.length} {params.layers.length === 1 ? 'camada' : 'camadas'}, até {params.totalLines} linhas no total, {params.pins} pregos e {params.diameterMm} mm de diâmetro.
       </div>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
