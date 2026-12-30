@@ -1,7 +1,7 @@
 import { pinPositions } from './engine';
 import type { ImageSettings, ImageSource, ProcessedImage } from './types';
 
-export const IMAGE_SIZE = 512;
+export const IMAGE_SIZE = 768;
 
 export function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -82,6 +82,21 @@ export async function processImage(source: ImageSource, settings: ImageSettings)
     data[i] = channel(red);
     data[i + 1] = channel(green);
     data[i + 2] = channel(blue);
+  }
+  // Nitidez local suave para recuperar contornos finos do rosto.
+  const source = new Uint8ClampedArray(data);
+  const luminanceAt = (pixel: number) => 0.299 * (source[pixel * 4] ?? 0) + 0.587 * (source[pixel * 4 + 1] ?? 0) + 0.114 * (source[pixel * 4 + 2] ?? 0);
+  for (let y = 1; y < size - 1; y += 1) {
+    for (let x = 1; x < size - 1; x += 1) {
+      const pixel = y * size + x;
+      const center = luminanceAt(pixel);
+      const blur = (luminanceAt(pixel - 1) + luminanceAt(pixel + 1) + luminanceAt(pixel - size) + luminanceAt(pixel + size)) / 4;
+      const detail = (center - blur) * 0.32;
+      const offset = pixel * 4;
+      data[offset] = channel((source[offset] ?? 0) + detail);
+      data[offset + 1] = channel((source[offset + 1] ?? 0) + detail);
+      data[offset + 2] = channel((source[offset + 2] ?? 0) + detail);
+    }
   }
   context.putImageData(pixels, 0, 0);
   return { data, dataUrl: canvas.toDataURL('image/png'), size };
