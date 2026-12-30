@@ -71,7 +71,7 @@ self.onmessage = (event: MessageEvent) => {
   if (timer) clearTimeout(timer);
   paused = false;
   generated = 0;
-  total = Math.min(15000, message.params.totalLines ?? ((message.params.linesPerLayer ?? 1) * message.params.layers.length));
+  total = Math.min(85000, message.params.totalLines ?? ((message.params.linesPerLayer ?? 1) * message.params.layers.length));
   try {
     iterator = generate(message.data, message.size, message.params);
     post({ type: 'progress', done: 0, total, generated: 0, complete: false });
