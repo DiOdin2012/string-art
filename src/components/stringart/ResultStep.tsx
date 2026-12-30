@@ -37,7 +37,7 @@ export function ResultStep({ lines, params, hallmark, status, progress, error, o
   const exportText = (content: string, filename: string, type: string) => deliver(new Blob([content], { type }), filename);
   const exportPng = () => {
     try {
-      deliver(createPngBlob(lines, params, hallmark), 'string-art-2000.png');
+      deliver(createPngBlob(lines, params, hallmark), 'string-art-2400.png');
     } catch {
       setExportError('Não foi possível criar o PNG. Tente novamente.');
     }
@@ -97,7 +97,7 @@ export function ResultStep({ lines, params, hallmark, status, progress, error, o
         <div>
           <h2 id="artwork-title" className="text-2xl font-semibold tracking-tight">Camadas sobrepostas</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Os pregos começam em 0 e aumentam no sentido horário. No círculo, o pino 0 está no topo.
+            Os pregos começam em 0 e aumentam no sentido horário. No círculo, o prego 0 está no topo.
           </p>
         </div>
         <div className="flex flex-wrap gap-2" aria-label="Escolher camada visível">
@@ -122,7 +122,7 @@ export function ResultStep({ lines, params, hallmark, status, progress, error, o
         <div>
           <h2 id="export-title" className="text-2xl font-semibold tracking-tight">Exportar e imprimir</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            O CSV inclui coordenadas normalizadas, mm e px do PNG de 2000 px. No diálogo de impressão, escolha “Guardar como PDF”.
+            O CSV inclui coordenadas normalizadas, mm e px do PNG de 2400 px. No diálogo de impressão, escolha “Guardar como PDF”.
           </p>
         </div>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
@@ -133,7 +133,7 @@ export function ResultStep({ lines, params, hallmark, status, progress, error, o
             <FileJson aria-hidden="true" /> JSON
           </Button>
           <Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal rounded-xl" onClick={exportPng}>
-            <ImageIcon aria-hidden="true" /> PNG 2000 px
+            <ImageIcon aria-hidden="true" /> PNG 2400 px
           </Button>
           <Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal rounded-xl" onClick={() => exportText(createGuide(lines, params), 'guia-string-art.txt', 'text/plain;charset=utf-8')}>
             <FileText aria-hidden="true" /> Guia TXT
