@@ -1,4 +1,4 @@
-// @ts-nocheck — motor fornecido pelo utilizador; o algoritmo permanece intacto.
+// @ts-nocheck — motor fornecido pelo utilizador; algoritmo de seleção de linhas melhorado.
 export type Layer = { name: string; hex: string };
 export type Line = { n: number; layer: string; hex: string; from: number; to: number; x1: number; y1: number; x2: number; y2: number };
 export type Params = { pins: number; totalLines: number; linesPerLayer?: number; opacity: number; sides: number; layers: Layer[] };
@@ -51,7 +51,11 @@ export function decompose(data: Uint8ClampedArray, layers: Layer[]): Float32Arra
   return out;
 }
 
-/** Gerador: produz uma linha de cada vez, para o worker poder pausar. */
+/**
+ * Escolhe percursos pela densidade ainda por reproduzir.
+ * O residual é limitado a zero depois de cada linha para impedir que zonas já
+ * suficientemente escuras continuem a acumular tinta e destruam os detalhes.
+ */
 export function* generate(data: Uint8ClampedArray, size: number, p: Params): Generator<Line> {
   if (data.length !== size * size * 4) throw new Error('Imagem com dimensão inválida');
   const totalLines = Math.min(85000, Math.max(1, Math.floor(p.totalLines ?? ((p.linesPerLayer ?? 1) * p.layers.length))));
@@ -66,7 +70,7 @@ export function* generate(data: Uint8ClampedArray, size: number, p: Params): Gen
     const layersLeft = p.layers.length - l;
     const layerTarget = Math.ceil((totalLines - n) / layersLeft);
     for (let s = 0; s < layerTarget && n < totalLines; s++) {
-      let best = -1, score = 0.01, bestIdx: number[] = [];
+      let best = -1, score = 0.012, bestIdx: number[] = [];
       for (let q = 0; q < pins; q++) {
         const dist = Math.min(Math.abs(q - cur), pins - Math.abs(q - cur));
         if (dist < gap || recent.includes(q)) continue;
@@ -77,12 +81,14 @@ export function* generate(data: Uint8ClampedArray, size: number, p: Params): Gen
         let sum = 0; const idx: number[] = [];
         for (let k = 0; k <= steps; k++) {
           const i = Math.round(y + (dy * k) / steps) * size + Math.round(x + (dx * k) / steps);
-          idx.push(i); sum += m[i];
+          idx.push(i);
+          sum += Math.max(0, m[i]);
         }
-        if (sum / idx.length > score) { score = sum / idx.length; best = q; bestIdx = idx; }
+        const candidateScore = sum / idx.length;
+        if (candidateScore > score) { score = candidateScore; best = q; bestIdx = idx; }
       }
-      if (best < 0) break; // camada já coberta
-      for (const i of bestIdx) m[i] -= p.opacity;
+      if (best < 0) break;
+      for (const i of bestIdx) m[i] = Math.max(0, m[i] - p.opacity);
       yield { n: ++n, layer: p.layers[l].name, hex: p.layers[l].hex, from: cur, to: best, x1: pos[cur][0], y1: pos[cur][1], x2: pos[best][0], y2: pos[best][1] };
       recent.push(cur); if (recent.length > 12) recent.shift();
       cur = best;
