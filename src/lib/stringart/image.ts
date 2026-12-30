@@ -1,7 +1,7 @@
 import { pinPositions } from './engine';
 import type { ImageSettings, ImageSource, ProcessedImage } from './types';
 
-export const IMAGE_SIZE = 360;
+export const IMAGE_SIZE = 512;
 
 export function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
