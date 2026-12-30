@@ -87,7 +87,7 @@ function Index() {
       setStep(draft.step);
       setSource(draft.source);
       setImageSettings(draft.image);
-      setParams(draft.params);
+      setParams({ ...draft.params, totalLines: draft.params.totalLines ?? draft.params.layers.length * draft.params.linesPerLayer });
       setLines(draft.lines);
       setHallmark(draft.hallmark);
       if (draft.lines.length > 0) {
