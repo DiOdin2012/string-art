@@ -67,7 +67,8 @@ export function drawArtwork(
     context.beginPath();
     context.moveTo(x1, y1);
     context.lineTo(x2, y2);
-    context.globalAlpha = isCurrent ? 1 : isFuture ? 0.045 : Math.min(1, Math.max(0.06, params.opacity));
+    const densityAlpha = Math.min(0.22, Math.max(0.035, 1800 / Math.max(1, visible.length)));
+    context.globalAlpha = isCurrent ? 1 : isFuture ? 0.035 : Math.min(params.opacity, densityAlpha);
     context.strokeStyle = isCurrent ? '#b24c3b' : line.hex;
     context.lineWidth = isCurrent ? Math.max(2, size / 360) : Math.max(0.55, size / 1500);
     context.stroke();
@@ -85,7 +86,7 @@ export function drawArtwork(
     context.arc(px, py, Math.max(1.4, size * 0.0017), 0, Math.PI * 2);
     context.fillStyle = '#5f655f';
     context.fill();
-    if (options.showNumbers !== false) {
+    if (options.showNumbers === true) {
       const labelX = size / 2 + (px - size / 2) * 1.055;
       const labelY = size / 2 + (py - size / 2) * 1.055;
       context.fillStyle = '#555b56';

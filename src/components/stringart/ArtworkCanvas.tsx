@@ -24,7 +24,7 @@ export function ArtworkCanvas({
   currentN,
   size = 900,
   padding,
-  showNumbers = true,
+  showNumbers = false,
   hallmark,
   className,
   label = 'Desenho de string art com pregos numerados',
