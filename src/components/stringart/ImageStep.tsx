@@ -133,8 +133,8 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
               const dy = event.clientY - drag.y;
               dragRef.current = { ...drag, x: event.clientX, y: event.clientY };
               update({
-                x: Math.max(-100, Math.min(100, settings.x - (dx / Math.max(1, rect.width)) * 200 / settings.zoom)),
-                y: Math.max(-100, Math.min(100, settings.y - (dy / Math.max(1, rect.height)) * 200 / settings.zoom)),
+                x: Math.max(-100, Math.min(100, settings.x + (dx / Math.max(1, rect.width)) * 200 / settings.zoom)),
+                y: Math.max(-100, Math.min(100, settings.y + (dy / Math.max(1, rect.height)) * 200 / settings.zoom)),
               });
             }}
             onPointerUp={(event) => {
@@ -151,8 +151,9 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
                 draggable={false}
                 className="h-full w-full select-none object-cover"
                 style={{
-                  objectPosition: `${50 + settings.x / 2}% ${50 + settings.y / 2}%`,
+                  objectPosition: `${50 - settings.x / 2}% ${50 - settings.y / 2}%`,
                   transform: `scale(${settings.zoom})`,
+                  clipPath: settings.sides === 0 ? 'circle(50%)' : settings.sides === 4 ? 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)' : settings.sides === 6 ? 'polygon(50% 0%, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%)' : 'polygon(50% 0%, 85.4% 14.6%, 100% 50%, 85.4% 85.4%, 50% 100%, 14.6% 85.4%, 0% 50%, 14.6% 14.6%)',
                   filter: `brightness(${100 + settings.brightness}%) contrast(${100 + settings.contrast}%) saturate(${100 + settings.saturation}%)`,
                 }}
               />
