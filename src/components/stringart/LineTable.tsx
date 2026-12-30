@@ -35,7 +35,7 @@ export function LineTable({ lines, params }: LineTableProps) {
       <div>
         <h2 id="lines-title" className="text-2xl font-semibold tracking-tight">Todas as linhas</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          Pesquise pelo número da linha ou por um pino de origem/destino. As coordenadas normalizadas vão de 0 a 1.
+          Pesquise pelo número da linha ou por um prego de origem/destino. As coordenadas normalizadas vão de 0 a 1.
         </p>
       </div>
       <div className="flex flex-col gap-4">
@@ -45,7 +45,7 @@ export function LineTable({ lines, params }: LineTableProps) {
             type="search"
             value={query}
             onChange={(event) => { setQuery(event.target.value); setPage(1); }}
-            placeholder="N.º de linha ou pino"
+            placeholder="N.º de linha ou prego"
             aria-label="Pesquisar linhas"
             className="h-11 w-full rounded-full border border-input bg-card pl-10 pr-4 text-sm outline-hidden focus:ring-2 focus:ring-ring"
           />
