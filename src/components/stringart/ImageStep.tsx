@@ -94,7 +94,9 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
               </div>
             </div>
             <div className="space-y-6 rounded-2xl bg-card p-5 sm:p-6">
-              <div><h2 className="text-lg font-semibold">Escolher região da fotografia</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Use o zoom e as posições horizontal e vertical para deslocar a área escolhida. A pré-visualização mostra exatamente o recorte que será processado.</p></div>
+              <div><h2 className="text-lg font-semibold">Escolher região da fotografia</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Use o zoom e as posições para enquadrar a pessoa. A pré-visualização mostra o recorte que será processado.</p></div>
+              <Button type="button" variant="outline" className="rounded-full" onClick={() => update({ zoom: 1.7, x: -80, y: 30, brightness: 2, contrast: 18, saturation: 22 })}>Focar pessoa (retrato)</Button>
+              <p className="text-xs text-muted-foreground">Aproxima a pessoa e reduz a área ocupada pelo fundo. Pode continuar a ajustar manualmente.</p>
               <RangeField id="zoom" label="Zoom" value={settings.zoom} min={1} max={3} step={0.05} onChange={(zoom) => update({ zoom })} display={`${settings.zoom.toFixed(2)}×`} />
               <RangeField id="position-x" label="Posição horizontal" value={settings.x} min={-100} max={100} step={1} onChange={(x) => update({ x })} />
               <RangeField id="position-y" label="Posição vertical" value={settings.y} min={-100} max={100} step={1} onChange={(y) => update({ y })} />
@@ -116,7 +118,7 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
         <div className="rounded-2xl bg-card p-4 sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="font-medium">Pré-visualização</h2>
-            <span className="text-xs text-muted-foreground">512 × 512 px</span>
+            <span className="text-xs text-muted-foreground">768 × 768 px</span>
           </div>
           <div
             className="relative aspect-square overflow-hidden rounded-xl bg-white"
@@ -146,15 +148,12 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
           >
             {source ? (
               <img
-                src={source.dataUrl}
-                alt="Pré-visualização da fotografia. Arraste para escolher a região."
+                src={processed?.dataUrl ?? source.dataUrl}
+                alt="Pré-visualização do recorte processado. Arraste para escolher a região."
                 draggable={false}
-                className="h-full w-full select-none object-cover"
+                className="h-full w-full select-none object-fill"
                 style={{
-                  objectPosition: `${50 - settings.x / 2}% ${50 - settings.y / 2}%`,
-                  transform: `scale(${settings.zoom})`,
                   clipPath: settings.sides === 0 ? 'circle(50%)' : settings.sides === 4 ? 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)' : settings.sides === 6 ? 'polygon(50% 0%, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%)' : 'polygon(50% 0%, 85.4% 14.6%, 100% 50%, 85.4% 85.4%, 50% 100%, 14.6% 85.4%, 0% 50%, 14.6% 14.6%)',
-                  filter: `brightness(${100 + settings.brightness}%) contrast(${100 + settings.contrast}%) saturate(${100 + settings.saturation}%)`,
                 }}
               />
             ) : (
