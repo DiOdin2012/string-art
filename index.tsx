@@ -43,13 +43,14 @@ type BeforeInstallPromptEvent = Event & {
 
 const DEFAULT_IMAGE: ImageSettings = { zoom: 1, x: 0, y: 0, brightness: 0, contrast: 0, saturation: 0, sides: 0 };
 const DEFAULT_PARAMS: ProjectParams = {
-  pins: 240,
-  linesPerLayer: 600,
-  opacity: 0.35,
+  pins: 300,
+  totalLines: 12000,
+  linesPerLayer: 3000,
+  opacity: 0.22,
   sides: 0,
-  layers: PALETTES['pb'] ?? [],
+  layers: PALETTES['quente'] ?? [],
   diameterMm: 300,
-  palette: 'pb',
+  palette: 'quente',
 };
 const DEFAULT_HALLMARK: Hallmark = {
   enabled: false,
@@ -90,7 +91,7 @@ function Index() {
       setLines(draft.lines);
       setHallmark(draft.hallmark);
       if (draft.lines.length > 0) {
-        const total = draft.params.layers.length * draft.params.linesPerLayer;
+        const total = draft.params.totalLines ?? draft.params.layers.length * draft.params.linesPerLayer;
         setProgress({ done: draft.lines.length, total, generated: draft.lines.length });
       }
     }).catch(() => {
@@ -179,7 +180,7 @@ function Index() {
       workerRef.current?.terminate();
       const worker = new Worker(new URL('../lib/stringart/worker.ts', import.meta.url), { type: 'module' });
       workerRef.current = worker;
-      const total = params.layers.length * params.linesPerLayer;
+      const total = params.totalLines ?? params.layers.length * params.linesPerLayer;
       setLines([]);
       setProgress({ done: 0, total, generated: 0 });
       setStatus('running');
