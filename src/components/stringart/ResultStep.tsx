@@ -70,7 +70,7 @@ export function ResultStep({ lines, params, hallmark, status, progress, error, o
               {status === 'idle' && 'Resultado guardado'}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              {progress.generated} linhas geradas · objetivo de {progress.total || params.layers.length * params.linesPerLayer} · {percentage}%
+              {progress.generated} linhas geradas · objetivo de {progress.total || params.totalLines} · {percentage}%
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -97,7 +97,7 @@ export function ResultStep({ lines, params, hallmark, status, progress, error, o
         <div>
           <h2 id="artwork-title" className="text-2xl font-semibold tracking-tight">Camadas sobrepostas</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Os pinos começam em 0 e aumentam no sentido horário. No círculo, o pino 0 está no topo.
+            Os pregos começam em 0 e aumentam no sentido horário. No círculo, o pino 0 está no topo.
           </p>
         </div>
         <div className="flex flex-wrap gap-2" aria-label="Escolher camada visível">
