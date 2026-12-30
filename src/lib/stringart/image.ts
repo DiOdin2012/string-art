@@ -1,0 +1,88 @@
+import { pinPositions } from './engine';
+import type { ImageSettings, ImageSource, ProcessedImage } from './types';
+
+export const IMAGE_SIZE = 360;
+
+export function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('Não foi possível ler a imagem.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('Não foi possível abrir esta imagem.'));
+    image.src = src;
+  });
+}
+
+function framePath(context: CanvasRenderingContext2D, size: number, sides: number) {
+  context.beginPath();
+  if (sides === 0) {
+    context.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+    return;
+  }
+  const points = pinPositions(sides, sides);
+  points.forEach(([x, y], index) => {
+    const px = x * size;
+    const py = y * size;
+    if (index === 0) context.moveTo(px, py);
+    else context.lineTo(px, py);
+  });
+  context.closePath();
+}
+
+const channel = (value: number) => Math.min(255, Math.max(0, Math.round(value)));
+
+/** Processa recorte e filtros nos pixels, sem depender de CanvasRenderingContext2D.filter. */
+export async function processImage(source: ImageSource, settings: ImageSettings): Promise<ProcessedImage> {
+  const image = await loadImage(source.dataUrl);
+  const size = IMAGE_SIZE;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new Error('O navegador não conseguiu criar a área de processamento.');
+
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, size, size);
+  const scale = Math.max(size / image.naturalWidth, size / image.naturalHeight) * settings.zoom;
+  const width = image.naturalWidth * scale;
+  const height = image.naturalHeight * scale;
+  const overflowX = Math.max(0, (width - size) / 2);
+  const overflowY = Math.max(0, (height - size) / 2);
+  const x = (size - width) / 2 + (settings.x / 100) * overflowX;
+  const y = (size - height) / 2 + (settings.y / 100) * overflowY;
+
+  context.save();
+  framePath(context, size, settings.sides);
+  context.clip();
+  context.drawImage(image, x, y, width, height);
+  context.restore();
+
+  const pixels = context.getImageData(0, 0, size, size);
+  const data = pixels.data;
+  const brightness = settings.brightness * 2.55;
+  const contrast = (100 + settings.contrast) / 100;
+  const saturation = 1 + settings.saturation / 100;
+
+  for (let i = 0; i < data.length; i += 4) {
+    let red = ((data[i] ?? 0) + brightness - 128) * contrast + 128;
+    let green = ((data[i + 1] ?? 0) + brightness - 128) * contrast + 128;
+    let blue = ((data[i + 2] ?? 0) + brightness - 128) * contrast + 128;
+    const luminance = 0.299 * red + 0.587 * green + 0.114 * blue;
+    red = luminance + (red - luminance) * saturation;
+    green = luminance + (green - luminance) * saturation;
+    blue = luminance + (blue - luminance) * saturation;
+    data[i] = channel(red);
+    data[i + 1] = channel(green);
+    data[i + 2] = channel(blue);
+  }
+  context.putImageData(pixels, 0, 0);
+  return { data, dataUrl: canvas.toDataURL('image/png'), size };
+}

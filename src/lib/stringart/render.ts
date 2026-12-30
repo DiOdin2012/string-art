@@ -1,0 +1,124 @@
+import { pinPositions } from './engine';
+import type { Line } from './engine';
+import type { Hallmark, ProjectParams } from './types';
+
+export const PNG_SIZE = 2000;
+export const PNG_PADDING = 180;
+
+export function normalizedToPngPx(value: number) {
+  return PNG_PADDING + value * (PNG_SIZE - 2 * PNG_PADDING);
+}
+
+export function hallmarkLines(hallmark: Hallmark, pins: number, lineCount: number): string[] {
+  if (!hallmark.enabled) return [];
+  const title = hallmark.title.trim() || 'String Art';
+  const creator = hallmark.creator.trim() || 'Criador não indicado';
+  const date = hallmark.date || 'Sem data';
+  return [title, `${creator} · ${date} · ${pins} pinos · ${lineCount} linhas`];
+}
+
+type DrawOptions = {
+  size?: number | undefined;
+  padding?: number | undefined;
+  layer?: string | undefined;
+  currentN?: number | undefined;
+  showNumbers?: boolean | undefined;
+  hallmark?: Hallmark | undefined;
+};
+
+export function drawArtwork(
+  canvas: HTMLCanvasElement,
+  lines: Line[],
+  params: ProjectParams,
+  options: DrawOptions = {},
+) {
+  const size = options.size ?? 900;
+  const padding = options.padding ?? size * 0.09;
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('O navegador não conseguiu desenhar o resultado.');
+  const extent = size - 2 * padding;
+  const point = (x: number, y: number) => [padding + x * extent, padding + y * extent] as const;
+
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, size, size);
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+
+  const frame = pinPositions(params.sides || 256, params.sides);
+  context.beginPath();
+  frame.forEach(([x, y], index) => {
+    const [px, py] = point(x, y);
+    if (index === 0) context.moveTo(px, py);
+    else context.lineTo(px, py);
+  });
+  context.closePath();
+  context.strokeStyle = '#deddd7';
+  context.lineWidth = Math.max(1, size / 1400);
+  context.stroke();
+
+  const visible = options.layer ? lines.filter((line) => line.layer === options.layer) : lines;
+  for (const line of visible) {
+    const isCurrent = options.currentN === line.n;
+    const isFuture = options.currentN !== undefined && line.n > options.currentN;
+    const [x1, y1] = point(line.x1, line.y1);
+    const [x2, y2] = point(line.x2, line.y2);
+    context.beginPath();
+    context.moveTo(x1, y1);
+    context.lineTo(x2, y2);
+    context.globalAlpha = isCurrent ? 1 : isFuture ? 0.045 : Math.min(1, Math.max(0.06, params.opacity));
+    context.strokeStyle = isCurrent ? '#b24c3b' : line.hex;
+    context.lineWidth = isCurrent ? Math.max(2, size / 360) : Math.max(0.55, size / 1500);
+    context.stroke();
+  }
+  context.globalAlpha = 1;
+
+  const pins = pinPositions(params.pins, params.sides);
+  const fontSize = Math.max(9, Math.round(size * 0.012));
+  context.font = `${fontSize}px ui-sans-serif, system-ui, sans-serif`;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  pins.forEach(([x, y], index) => {
+    const [px, py] = point(x, y);
+    context.beginPath();
+    context.arc(px, py, Math.max(1.4, size * 0.0017), 0, Math.PI * 2);
+    context.fillStyle = '#5f655f';
+    context.fill();
+    if (options.showNumbers !== false) {
+      const labelX = size / 2 + (px - size / 2) * 1.055;
+      const labelY = size / 2 + (py - size / 2) * 1.055;
+      context.fillStyle = '#555b56';
+      context.fillText(String(index), labelX, labelY);
+    }
+  });
+
+  if (options.hallmark?.enabled) {
+    const text = hallmarkLines(options.hallmark, params.pins, lines.length);
+    context.fillStyle = '#3f4540';
+    context.textAlign = 'center';
+    context.textBaseline = 'alphabetic';
+    context.font = `600 ${Math.max(20, Math.round(size * 0.014))}px ui-sans-serif, system-ui, sans-serif`;
+    context.fillText(text[0] ?? '', size / 2, size - 66, size - 80);
+    context.font = `${Math.max(16, Math.round(size * 0.011))}px ui-sans-serif, system-ui, sans-serif`;
+    context.fillText(text[1] ?? '', size / 2, size - 30, size - 80);
+  }
+}
+
+function dataUrlToBlob(dataUrl: string): Blob {
+  const parts = dataUrl.split(',');
+  const metadata = parts[0] ?? '';
+  const encoded = parts[1] ?? '';
+  const mime = metadata.match(/:(.*?);/)?.[1] ?? 'image/png';
+  const binary = atob(encoded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+/** Geração síncrona para manter a ação de descarregar ligada ao clique, incluindo no iOS. */
+export function createPngBlob(lines: Line[], params: ProjectParams, hallmark: Hallmark): Blob {
+  const canvas = document.createElement('canvas');
+  drawArtwork(canvas, lines, params, { size: PNG_SIZE, padding: PNG_PADDING, hallmark });
+  return dataUrlToBlob(canvas.toDataURL('image/png'));
+}
