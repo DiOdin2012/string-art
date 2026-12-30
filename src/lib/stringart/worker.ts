@@ -47,7 +47,8 @@ function pump() {
   }
 
   if (finished) {
-    post({ type: 'progress', done: total, total, generated, complete: true });
+    // O algoritmo pode parar antes do objetivo quando já não há densidade útil.
+    post({ type: 'progress', done: generated, total, generated, complete: true });
     iterator = null;
     return;
   }
