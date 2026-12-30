@@ -20,7 +20,7 @@ export function createCsv(lines: Line[], params: ProjectParams, hallmark: Hallma
     'n', 'cor', 'hex', 'origem', 'destino',
     'x1', 'y1', 'x2', 'y2',
     'x1_mm', 'y1_mm', 'x2_mm', 'y2_mm',
-    'x1_px_2000', 'y1_px_2000', 'x2_px_2000', 'y2_px_2000',
+    'x1_px_2400', 'y1_px_2400', 'x2_px_2400', 'y2_px_2400',
   ].join(',');
   const rows = lines.map((line) => [
     line.n,
@@ -39,13 +39,13 @@ export function createCsv(lines: Line[], params: ProjectParams, hallmark: Hallma
 
 export function createJson(lines: Line[], params: ProjectParams, hallmark: Hallmark): string {
   const pins = pinPositions(params.pins, params.sides).map(([x, y], index) => ({
-    pino: index,
+    prego: index,
     x,
     y,
     x_mm: mm(x, params),
     y_mm: mm(y, params),
-    x_px_2000: normalizedToPngPx(x),
-    y_px_2000: normalizedToPngPx(y),
+    x_px_2400: normalizedToPngPx(x),
+    y_px_2400: normalizedToPngPx(y),
   }));
   const exportedLines = lines.map((line) => ({
     ...line,
@@ -53,10 +53,10 @@ export function createJson(lines: Line[], params: ProjectParams, hallmark: Hallm
     y1_mm: mm(line.y1, params),
     x2_mm: mm(line.x2, params),
     y2_mm: mm(line.y2, params),
-    x1_px_2000: normalizedToPngPx(line.x1),
-    y1_px_2000: normalizedToPngPx(line.y1),
-    x2_px_2000: normalizedToPngPx(line.x2),
-    y2_px_2000: normalizedToPngPx(line.y2),
+    x1_px_2400: normalizedToPngPx(line.x1),
+    y1_px_2400: normalizedToPngPx(line.y1),
+    x2_px_2400: normalizedToPngPx(line.x2),
+    y2_px_2400: normalizedToPngPx(line.y2),
   }));
   const payload: Record<string, unknown> = {
     diametroMm: params.diameterMm,
@@ -69,7 +69,7 @@ export function createJson(lines: Line[], params: ProjectParams, hallmark: Hallm
         pxPorUnidadeNormalizada: PNG_SIZE - 2 * PNG_PADDING,
       },
     },
-    pinos: pins,
+    pregos: pins,
     parametros: params,
     linhas: exportedLines,
   };
@@ -78,7 +78,7 @@ export function createJson(lines: Line[], params: ProjectParams, hallmark: Hallm
       titulo: hallmark.title,
       criador: hallmark.creator,
       data: hallmark.date,
-      pinos: params.pins,
+      pregos: params.pins,
       linhas: lines.length,
     };
   }
@@ -93,8 +93,8 @@ export function createGuide(lines: Line[], params: ProjectParams): string {
   return [
     'STRING ART — GUIA DE MONTAGEM',
     `Diâmetro: ${params.diameterMm} mm`,
-    `Pinos: ${params.pins} · Linhas por cor: ${params.linesPerLayer} · Opacidade: ${params.opacity}`,
-    'Os pinos começam em 0 e aumentam no sentido horário. No círculo, o pino 0 está no topo.',
+    `Pregos: ${params.pins} · Linhas totais: ${params.totalLines} · Opacidade: ${params.opacity}`,
+    'Os pregos começam em 0 e aumentam no sentido horário. No círculo, o prego 0 está no topo.',
     '',
     ...sections.flatMap((section) => [section, '']),
   ].join('\n');

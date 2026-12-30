@@ -27,7 +27,7 @@ export function ArtworkCanvas({
   showNumbers = true,
   hallmark,
   className,
-  label = 'Desenho de string art com pinos numerados',
+  label = 'Desenho de string art com pregos numerados',
 }: ArtworkCanvasProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {

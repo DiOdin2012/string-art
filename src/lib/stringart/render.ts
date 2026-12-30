@@ -2,8 +2,8 @@ import { pinPositions } from './engine';
 import type { Line } from './engine';
 import type { Hallmark, ProjectParams } from './types';
 
-export const PNG_SIZE = 2000;
-export const PNG_PADDING = 180;
+export const PNG_SIZE = 2400;
+export const PNG_PADDING = 216;
 
 export function normalizedToPngPx(value: number) {
   return PNG_PADDING + value * (PNG_SIZE - 2 * PNG_PADDING);
@@ -14,7 +14,7 @@ export function hallmarkLines(hallmark: Hallmark, pins: number, lineCount: numbe
   const title = hallmark.title.trim() || 'String Art';
   const creator = hallmark.creator.trim() || 'Criador não indicado';
   const date = hallmark.date || 'Sem data';
-  return [title, `${creator} · ${date} · ${pins} pinos · ${lineCount} linhas`];
+  return [title, `${creator} · ${date} · ${pins} pregos · ${lineCount} linhas`];
 }
 
 type DrawOptions = {

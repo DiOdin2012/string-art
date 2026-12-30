@@ -36,7 +36,7 @@ export function Assembly({ lines, params }: AssemblyProps) {
     if (!voice || !voiceSupported || !current) return;
     window.speechSynthesis.cancel();
     const instruction = new SpeechSynthesisUtterance(
-      `Linha ${current.n}. ${current.layer}. Do pino ${current.from} para o pino ${current.to}.`,
+      `Linha ${current.n}. ${current.layer}. Do prego ${current.from} para o prego ${current.to}.`,
     );
     instruction.lang = 'pt-PT';
     instruction.rate = 0.95;

@@ -93,7 +93,7 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
               </div>
             </div>
             <div className="space-y-6 rounded-2xl bg-card p-5 sm:p-6">
-              <h2 className="text-lg font-semibold">Recorte</h2>
+              <div><h2 className="text-lg font-semibold">Escolher região da fotografia</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Use o zoom e as posições horizontal e vertical para deslocar a área escolhida. A pré-visualização mostra exatamente o recorte que será processado.</p></div>
               <RangeField id="zoom" label="Zoom" value={settings.zoom} min={1} max={3} step={0.05} onChange={(zoom) => update({ zoom })} display={`${settings.zoom.toFixed(2)}×`} />
               <RangeField id="position-x" label="Posição horizontal" value={settings.x} min={-100} max={100} step={1} onChange={(x) => update({ x })} />
               <RangeField id="position-y" label="Posição vertical" value={settings.y} min={-100} max={100} step={1} onChange={(y) => update({ y })} />
@@ -115,7 +115,7 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
         <div className="rounded-2xl bg-card p-4 sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="font-medium">Pré-visualização</h2>
-            <span className="text-xs text-muted-foreground">360 × 360 px</span>
+            <span className="text-xs text-muted-foreground">512 × 512 px</span>
           </div>
           <div className="relative aspect-square overflow-hidden rounded-xl bg-white">
             {source ? (
