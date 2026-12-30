@@ -95,7 +95,7 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
             </div>
             <div className="space-y-6 rounded-2xl bg-card p-5 sm:p-6">
               <div><h2 className="text-lg font-semibold">Escolher região da fotografia</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Use o zoom e as posições para enquadrar a pessoa. A pré-visualização mostra o recorte que será processado.</p></div>
-              <Button type="button" variant="outline" className="rounded-full" onClick={() => update({ zoom: 2.1, x: -75, y: 85, brightness: 2, contrast: 24, saturation: 28 })}>Focar pessoa (retrato)</Button>
+              <Button type="button" variant="outline" className="rounded-full" onClick={() => update({ zoom: 1.5, x: -45, y: 60, brightness: 2, contrast: 24, saturation: 28 })}>Focar pessoa (retrato)</Button>
               <p className="text-xs text-muted-foreground">Aproxima a pessoa e reduz a área ocupada pelo fundo. Pode continuar a ajustar manualmente.</p>
               <RangeField id="zoom" label="Zoom" value={settings.zoom} min={1} max={3} step={0.05} onChange={(zoom) => update({ zoom })} display={`${settings.zoom.toFixed(2)}×`} />
               <RangeField id="position-x" label="Posição horizontal" value={settings.x} min={-100} max={100} step={1} onChange={(x) => update({ x })} />
@@ -148,14 +148,11 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
           >
             {source ? (
               <img
-                src={source.dataUrl}
+                src={processed?.dataUrl ?? source.dataUrl}
                 alt="Pré-visualização do recorte processado. Arraste para escolher a região."
                 draggable={false}
-                className="h-full w-full select-none object-cover"
+                className="h-full w-full select-none object-fill"
                 style={{
-                  objectPosition: `${50 - settings.x / 2}% ${50 - settings.y / 2}%`,
-                  transform: `scale(${settings.zoom})`,
-                  filter: `brightness(${100 + settings.brightness}%) contrast(${100 + settings.contrast}%) saturate(${100 + settings.saturation}%)`,
                   clipPath: settings.sides === 0 ? 'circle(50%)' : settings.sides === 4 ? 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)' : settings.sides === 6 ? 'polygon(50% 0%, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%)' : 'polygon(50% 0%, 85.4% 14.6%, 100% 50%, 85.4% 85.4%, 50% 100%, 14.6% 85.4%, 0% 50%, 14.6% 14.6%)',
                 }}
               />
@@ -165,7 +162,7 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
                 <p className="text-sm">A sua imagem aparece aqui.</p>
               </div>
             )}
-            {processing && <p className="absolute inset-x-0 bottom-0 bg-white/90 p-2 text-center text-xs text-muted-foreground">A atualizar a imagem para a geração…</p>}
+            {processing && <p className="absolute inset-x-0 bottom-0 bg-white/90 p-2 text-center text-xs text-muted-foreground">A processar os pixels…</p>}
           </div>
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
             Arraste a fotografia na pré-visualização para deslocar o recorte. Também pode usar os controlos de posição e zoom.
