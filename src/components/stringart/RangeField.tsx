@@ -13,11 +13,21 @@ type RangeFieldProps = {
 export function RangeField({ id, label, value, min, max, step, onChange, display, hint }: RangeFieldProps) {
   return (
     <div className="space-y-2">
-      <div className="flex items-baseline justify-between gap-4">
+      <div className="flex items-center justify-between gap-4">
         <label htmlFor={id} className="text-sm font-medium text-foreground">{label}</label>
-        <output htmlFor={id} className="shrink-0 text-sm tabular-nums text-muted-foreground">
-          {display ?? value}
-        </output>
+        <input
+          type="number"
+          aria-label={`${label}: valor numérico`}
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(event) => {
+            const next = event.target.valueAsNumber;
+            if (Number.isFinite(next)) onChange(Math.max(min, Math.min(max, next)));
+          }}
+          className="h-9 w-28 rounded-lg border border-input bg-background px-2 text-right text-sm tabular-nums outline-hidden focus:ring-2 focus:ring-ring"
+        />
       </div>
       <input
         id={id}

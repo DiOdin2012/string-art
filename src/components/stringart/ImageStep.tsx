@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Circle, Hexagon, Image as ImageIcon, Octagon, Square, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { fileToDataUrl } from '@/lib/stringart/image';
@@ -24,6 +24,7 @@ type ImageStepProps = {
 
 export function ImageStep({ source, onSource, settings, onSettings, processed, processing, onNext }: ImageStepProps) {
   const [error, setError] = useState('');
+  const dragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const update = (patch: Partial<ImageSettings>) => onSettings({ ...settings, ...patch });
 
   const readFile = async (file: File | undefined) => {
@@ -117,12 +118,44 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
             <h2 className="font-medium">Pré-visualização</h2>
             <span className="text-xs text-muted-foreground">512 × 512 px</span>
           </div>
-          <div className="relative aspect-square overflow-hidden rounded-xl bg-white">
+          <div
+            className="relative aspect-square overflow-hidden rounded-xl bg-white"
+            onPointerDown={(event) => {
+              if (!source) return;
+              dragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              const drag = dragRef.current;
+              if (!drag || drag.pointerId !== event.pointerId) return;
+              const rect = event.currentTarget.getBoundingClientRect();
+              const dx = event.clientX - drag.x;
+              const dy = event.clientY - drag.y;
+              dragRef.current = { ...drag, x: event.clientX, y: event.clientY };
+              update({
+                x: Math.max(-100, Math.min(100, settings.x + (dx / Math.max(1, rect.width)) * 200 / settings.zoom)),
+                y: Math.max(-100, Math.min(100, settings.y + (dy / Math.max(1, rect.height)) * 200 / settings.zoom)),
+              });
+            }}
+            onPointerUp={(event) => {
+              dragRef.current = null;
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+            }}
+            onPointerCancel={() => { dragRef.current = null; }}
+            style={{ touchAction: 'none', cursor: source ? 'grab' : 'default' }}
+          >
             {source ? (
               <img
-                src={processed?.dataUrl ?? source.dataUrl}
-                alt="Recorte processado da imagem escolhida"
-                className="h-full w-full object-contain"
+                src={source.dataUrl}
+                alt="Pré-visualização da fotografia. Arraste para escolher a região."
+                draggable={false}
+                className="h-full w-full select-none object-cover"
+                style={{
+                  objectPosition: `${50 - settings.x / 2}% ${50 - settings.y / 2}%`,
+                  transform: `scale(${settings.zoom})`,
+                  clipPath: settings.sides === 0 ? 'circle(50%)' : settings.sides === 4 ? 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)' : settings.sides === 6 ? 'polygon(50% 0%, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%)' : 'polygon(50% 0%, 85.4% 14.6%, 100% 50%, 85.4% 85.4%, 50% 100%, 14.6% 85.4%, 0% 50%, 14.6% 14.6%)',
+                  filter: `brightness(${100 + settings.brightness}%) contrast(${100 + settings.contrast}%) saturate(${100 + settings.saturation}%)`,
+                }}
               />
             ) : (
               <div className="flex h-full flex-col items-center justify-center text-muted-foreground">
@@ -133,7 +166,7 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
             {processing && <p className="absolute inset-x-0 bottom-0 bg-white/90 p-2 text-center text-xs text-muted-foreground">A processar os pixels…</p>}
           </div>
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-            Brilho, contraste e saturação são aplicados diretamente aos pixels, também no Safari.
+            Arraste a fotografia na pré-visualização para deslocar o recorte. Também pode usar os controlos de posição e zoom.
           </p>
         </div>
       </aside>
