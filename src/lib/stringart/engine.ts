@@ -70,7 +70,7 @@ export function* generate(data: Uint8ClampedArray, size: number, p: Params): Gen
     const layersLeft = p.layers.length - l;
     const layerTarget = Math.ceil((totalLines - n) / layersLeft);
     for (let s = 0; s < layerTarget && n < totalLines; s++) {
-      let best = -1, score = 0.012, bestIdx: number[] = [];
+      let best = -1, score = 0.012;
       for (let q = 0; q < pins; q++) {
         const dist = Math.min(Math.abs(q - cur), pins - Math.abs(q - cur));
         if (dist < gap || recent.includes(q)) continue;
@@ -78,17 +78,27 @@ export function* generate(data: Uint8ClampedArray, size: number, p: Params): Gen
         const x = pos[cur][0] * (size - 1), y = pos[cur][1] * (size - 1);
         const dx = pos[q][0] * (size - 1) - x, dy = pos[q][1] * (size - 1) - y;
         const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
-        let sum = 0; const idx: number[] = [];
-        for (let k = 0; k <= steps; k++) {
-          const i = Math.round(y + (dy * k) / steps) * size + Math.round(x + (dx * k) / steps);
-          idx.push(i);
+        // Amostragem uniforme para avaliar cada percurso sem percorrer todos os
+        // píxeis de centenas de candidatos. O percurso vencedor é atualizado por
+        // inteiro mais abaixo, mantendo a precisão do residual.
+        let sum = 0;
+        const samples = Math.min(128, steps + 1);
+        for (let k = 0; k < samples; k++) {
+          const t = samples === 1 ? 0 : k / (samples - 1);
+          const i = Math.round(y + dy * t) * size + Math.round(x + dx * t);
           sum += Math.max(0, m[i]);
         }
-        const candidateScore = sum / idx.length;
-        if (candidateScore > score) { score = candidateScore; best = q; bestIdx = idx; }
+        const candidateScore = sum / samples;
+        if (candidateScore > score) { score = candidateScore; best = q; }
       }
       if (best < 0) break;
-      for (const i of bestIdx) m[i] = Math.max(0, m[i] - p.opacity);
+      const x = pos[cur][0] * (size - 1), y = pos[cur][1] * (size - 1);
+      const dx = pos[best][0] * (size - 1) - x, dy = pos[best][1] * (size - 1) - y;
+      const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
+      for (let k = 0; k <= steps; k++) {
+        const i = Math.round(y + (dy * k) / steps) * size + Math.round(x + (dx * k) / steps);
+        m[i] = Math.max(0, m[i] - p.opacity);
+      }
       yield { n: ++n, layer: p.layers[l].name, hex: p.layers[l].hex, from: cur, to: best, x1: pos[cur][0], y1: pos[cur][1], x2: pos[best][0], y2: pos[best][1] };
       recent.push(cur); if (recent.length > 12) recent.shift();
       cur = best;
