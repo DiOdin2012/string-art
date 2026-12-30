@@ -30,6 +30,7 @@ export function SettingsStep({ params, onParams, onBack, onGenerate, generating 
     const layers = PALETTES[palette];
     if (layers) update({ palette, layers });
   };
+  const recommendedLines = Math.min(85000, Math.max(1000, Math.round(params.pins * 30 * (params.layers.length > 1 ? 1.12 : 1) * (params.opacity < 0.3 ? 1.08 : 1))));
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
@@ -79,16 +80,24 @@ export function SettingsStep({ params, onParams, onBack, onGenerate, generating 
           onChange={(pins) => update({ pins })}
           hint="Até 500 pregos permitem percursos mais precisos à volta da moldura."
         />
-        <RangeField
-          id="total-lines"
-          label="Linhas totais"
-          value={params.totalLines}
-          min={100}
-          max={15000}
-          step={1}
-          onChange={(totalLines) => update({ totalLines })}
-          hint="Limite global para todas as cores, ajustável até 15 000 linhas."
-        />
+        <div className="space-y-3">
+          <RangeField
+            id="total-lines"
+            label="Linhas totais"
+            value={params.totalLines}
+            min={100}
+            max={85000}
+            step={1}
+            onChange={(totalLines) => update({ totalLines })}
+            hint="Limite global para todas as cores, ajustável até 85 000 linhas. Também pode escrever o valor no campo numérico."
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => update({ totalLines: recommendedLines })}>
+              Usar recomendado: {recommendedLines.toLocaleString('pt-PT')} linhas
+            </Button>
+            <span className="text-xs text-muted-foreground">Estimativa calculada com base nos pregos, cores e opacidade.</span>
+          </div>
+        </div>
         <RangeField
           id="opacity"
           label="Opacidade"
@@ -121,7 +130,7 @@ export function SettingsStep({ params, onParams, onBack, onGenerate, generating 
       </section>
 
       <div className="rounded-2xl border border-border p-5 text-sm leading-relaxed text-muted-foreground">
-        <strong className="font-medium text-foreground">Resumo:</strong> {params.layers.length} {params.layers.length === 1 ? 'camada' : 'camadas'}, até {params.totalLines} linhas no total, {params.pins} pregos e {params.diameterMm} mm de diâmetro.
+        <strong className="font-medium text-foreground">Resumo:</strong> {params.layers.length} {params.layers.length === 1 ? 'camada' : 'camadas'}, até {params.totalLines.toLocaleString('pt-PT')} linhas no total, {params.pins} pregos e {params.diameterMm} mm de diâmetro.
       </div>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
