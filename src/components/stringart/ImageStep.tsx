@@ -97,7 +97,7 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
             </div>
             <div className="space-y-6 rounded-2xl bg-card p-5 sm:p-6">
               <div><h2 className="text-lg font-semibold">Escolher região da fotografia</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Use o zoom e as posições para enquadrar a pessoa. A pré-visualização mostra o recorte que será processado.</p></div>
-              <Button type="button" variant="outline" className="rounded-full" onClick={() => update({ zoom: 2.2, x: -55, y: 70, brightness: 2, contrast: 30, saturation: 24 })}>Focar pessoa (retrato)</Button>
+              <Button type="button" variant="outline" className="rounded-full" onClick={() => update({ zoom: 2.6, x: -46, y: 69, brightness: 2, contrast: 30, saturation: 24 })}>Focar pessoa (retrato)</Button>
               <p className="text-xs text-muted-foreground">Enquadramento aproximado para a fotografia de teste: rosto e parte superior do Kevin em grande plano, com menos árvore e fundo.</p>
               <RangeField id="zoom" label="Zoom" value={settings.zoom} min={1} max={3} step={0.05} onChange={(zoom) => update({ zoom })} display={`${settings.zoom.toFixed(2)}×`} />
               <RangeField id="position-x" label="Posição horizontal" value={settings.x} min={-100} max={100} step={1} onChange={(x) => update({ x })} />
