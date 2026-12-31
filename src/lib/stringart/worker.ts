@@ -1,4 +1,4 @@
-import { generate } from './engine';
+import { generate, lineLimit } from './engine';
 import type { Line } from './engine';
 import type { WorkerRequest, WorkerResponse } from './types';
 
@@ -27,7 +27,7 @@ function pump() {
   const batch: Line[] = [];
   let finished = false;
   try {
-    for (let i = 0; i < 32; i += 1) {
+    for (let i = 0; i < 8; i += 1) {
       const result = iterator.next();
       if (result.done) {
         finished = true;
@@ -48,7 +48,7 @@ function pump() {
 
   if (finished) {
     // O algoritmo pode parar antes do objetivo quando já não há densidade útil.
-    post({ type: 'progress', done: generated, total, generated, complete: true });
+    post({ type: 'progress', done: total, total, generated, complete: true });
     iterator = null;
     return;
   }
@@ -72,8 +72,8 @@ self.onmessage = (event: MessageEvent) => {
   if (timer) clearTimeout(timer);
   paused = false;
   generated = 0;
-  total = Math.min(85000, message.params.totalLines ?? ((message.params.linesPerLayer ?? 1) * message.params.layers.length));
   try {
+    total = lineLimit(message.params);
     iterator = generate(message.data, message.size, message.params);
     post({ type: 'progress', done: 0, total, generated: 0, complete: false });
     timer = setTimeout(pump, 0);

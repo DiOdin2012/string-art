@@ -1,7 +1,6 @@
-// @ts-nocheck — motor fornecido pelo utilizador; algoritmo de seleção de linhas melhorado.
 export type Layer = { name: string; hex: string };
 export type Line = { n: number; layer: string; hex: string; from: number; to: number; x1: number; y1: number; x2: number; y2: number };
-export type Params = { pins: number; totalLines: number; linesPerLayer?: number; opacity: number; sides: number; layers: Layer[] };
+export type Params = { pins: number; totalLines?: number; linesPerLayer?: number; opacity: number; sides: number; layers: Layer[] };
 export const PALETTES: Record<string, Layer[]> = {
   pb: [{ name: 'Preto', hex: '#111111' }],
   cmyk: [{ name: 'Amarelo', hex: '#ffed00' }, { name: 'Magenta', hex: '#ec008c' }, { name: 'Ciano', hex: '#00aeef' }, { name: 'Preto', hex: '#111111' }],
@@ -17,7 +16,7 @@ export function pinPositions(pins: number, sides: number): [number, number][] {
     if (!sides) return [0.5 + 0.5 * Math.cos(a), 0.5 + 0.5 * Math.sin(a)];
     const s = Math.floor(t * sides), f = t * sides - s;
     const v = (k: number) => { const b = (k / sides) * 2 * Math.PI - Math.PI / 2 + (sides === 4 ? Math.PI / 4 : 0); return [0.5 + 0.5 * Math.cos(b), 0.5 + 0.5 * Math.sin(b)]; };
-    const p = v(s), q = v(s + 1);
+    const p = v(s) as [number, number], q = v(s + 1) as [number, number];
     return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
   };
   return Array.from({ length: pins }, (_, i) => at(i / pins));
@@ -25,83 +24,167 @@ export function pinPositions(pins: number, sides: number): [number, number][] {
 
 /** Separa RGBA em mapas de densidade (0..1), um por camada. */
 export function decompose(data: Uint8ClampedArray, layers: Layer[]): Float32Array[] {
-  const n = data.length / 4, out = layers.map(() => new Float32Array(n));
-  const abs = layers.map(l => rgb(l.hex).map(c => 1 - c));
-  const isCmyk = layers.length === 4 && layers[0].hex === '#ffed00';
-  for (let i = 0; i < n; i++) {
-    const a = data[i * 4 + 3] / 255;
-    const c = [0, 1, 2].map(k => clamp((data[i * 4 + k] / 255) * a + 1 - a));
-    if (layers.length === 1) { out[0][i] = 1 - (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]); continue; }
-    if (isCmyk) {
-      const K = 1 - Math.max(...c), d = 1 - K || 1;
-      const [C, M, Y] = c.map(v => clamp((1 - v - K) / d));
-      out[0][i] = Y; out[1][i] = M; out[2][i] = C; out[3][i] = K; continue;
+  const out = layers.map(() => new Float32Array(data.length / 4));
+  const absorption = layers.map(layer => rgb(layer.hex).map(c => 1 - c));
+  for (let i = 0; i < data.length / 4; i++) {
+    const alpha = (data[i * 4 + 3] ?? 255) / 255;
+    const color = [0, 1, 2].map(c => clamp((data[i * 4 + c] ?? 255) / 255 * alpha + 1 - alpha));
+    if (layers.length === 1) { out[0]![i] = 1 - (0.299 * color[0]! + 0.587 * color[1]! + 0.114 * color[2]!); continue; }
+    if (layers.length === 4 && layers[0]?.hex === '#ffed00') {
+      const black = 1 - Math.max(...color), denominator = 1 - black || 1;
+      out[0]![i] = clamp((1 - color[2]! - black) / denominator);
+      out[1]![i] = clamp((1 - color[1]! - black) / denominator);
+      out[2]![i] = clamp((1 - color[0]! - black) / denominator);
+      out[3]![i] = black;
+      continue;
     }
-    const t = c.map(v => 1 - v), w = layers.map(() => 0.3);
-    for (let it = 0; it < 25; it++) {
-      const r = [0, 1, 2].map(k => abs.reduce((s, v, j) => s + v[k] * w[j], 0));
-      for (let j = 0; j < w.length; j++) {
-        let p = 0, q = 1e-6;
-        for (let k = 0; k < 3; k++) { p += abs[j][k] * t[k]; q += abs[j][k] * r[k]; }
-        w[j] *= p / q;
-      }
+    const target = color.map(c => 1 - c), values = layers.map(() => 0.3);
+    for (let iteration = 0; iteration < 25; iteration++) {
+      const reconstruction = [0, 1, 2].map(c => absorption.reduce((sum, vector, j) => sum + vector[c]! * values[j]!, 0));
+      values.forEach((value, j) => {
+        const vector = absorption[j]!;
+        const numerator = vector.reduce((sum, v, c) => sum + v * target[c]!, 0);
+        const denominator = vector.reduce((sum, v, c) => sum + v * reconstruction[c]!, 1e-6);
+        values[j] = value * numerator / denominator;
+      });
     }
-    w.forEach((v, j) => (out[j][i] = clamp(v)));
+    values.forEach((value, j) => { out[j]![i] = clamp(value); });
   }
   return out;
 }
 
-/**
- * Escolhe percursos pela densidade ainda por reproduzir.
- * O residual é limitado a zero depois de cada linha para impedir que zonas já
- * suficientemente escuras continuem a acumular tinta e destruam os detalhes.
- */
+export const MAX_LINES = 15000;
+export const MAX_PINS = 500;
+export const WORK_SIZE = 384;
+
+/** A mesma espessura/opacidade é usada no cálculo e em todas as exportações. */
+export function threadAlpha(opacity: number): number {
+  return Math.min(0.12, Math.max(0.009, opacity * 0.18));
+}
+export function lineLimit(p: Params): number {
+  const requested = p.totalLines ?? ((p.linesPerLayer ?? 1) * p.layers.length);
+  if (!Number.isFinite(requested) || requested < 1) throw new Error('Número de linhas inválido');
+  return Math.min(MAX_LINES, Math.floor(requested));
+}
+
+/** Rasterização com cobertura subpixel; evita repetir o mesmo píxel numa diagonal. */
+export function chordPixels(a: [number, number], b: [number, number], size: number, visit: (index: number, coverage: number) => void) {
+  const x = a[0] * (size - 1), y = a[1] * (size - 1);
+  const dx = (b[0] - a[0]) * (size - 1), dy = (b[1] - a[1]) * (size - 1);
+  const horizontal = Math.abs(dx) >= Math.abs(dy);
+  const steps = Math.max(1, Math.round(horizontal ? Math.abs(dx) : Math.abs(dy)));
+  const thickness = 0.65 * Math.hypot(dx, dy) / steps;
+  for (let k = 0; k <= steps; k++) {
+    const px = x + dx * k / steps, py = y + dy * k / steps;
+    const major = Math.round(horizontal ? px : py), minor = horizontal ? py : px;
+    const base = Math.floor(minor), fraction = minor - base;
+    for (let j = 0; j < 2; j++) {
+      const xx = horizontal ? major : base + j, yy = horizontal ? base + j : major;
+      if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+      const coverage = (j ? fraction : 1 - fraction) * thickness * (k === 0 || k === steps ? 0.5 : 1);
+      if (coverage > 0) visit(yy * size + xx, coverage);
+    }
+  }
+}
+
+/** Minimiza erro RGB em densidade ótica, mantendo residual negativo para penalizar manchas. */
 export function* generate(data: Uint8ClampedArray, size: number, p: Params): Generator<Line> {
   if (data.length !== size * size * 4) throw new Error('Imagem com dimensão inválida');
-  const totalLines = Math.min(85000, Math.max(1, Math.floor(p.totalLines ?? ((p.linesPerLayer ?? 1) * p.layers.length))));
-  const pins = Math.min(500, Math.max(3, Math.floor(p.pins)));
-  if (!(pins >= 3 && totalLines >= 1 && p.opacity > 0 && p.layers.length > 0)) throw new Error('Parâmetros inválidos');
-  const pos = pinPositions(pins, p.sides), maps = decompose(data, p.layers);
-  const gap = Math.max(2, Math.floor(pins / 20));
-  let n = 0;
-  for (let l = 0; l < p.layers.length; l++) {
-    const m = maps[l], recent: number[] = [];
-    let cur = 0;
-    const layersLeft = p.layers.length - l;
-    const layerTarget = Math.ceil((totalLines - n) / layersLeft);
-    for (let s = 0; s < layerTarget && n < totalLines; s++) {
-      let best = -1, score = 0.012;
+  const total = lineLimit(p);
+  if (!Number.isFinite(p.pins) || p.pins < 3 || !Number.isFinite(p.opacity) || p.opacity <= 0 || !p.layers.length) throw new Error('Parâmetros inválidos');
+  const pins = Math.min(MAX_PINS, Math.floor(p.pins));
+  const work = Math.min(WORK_SIZE, size), count = work * work;
+  const residual = [new Float32Array(count), new Float32Array(count), new Float32Array(count)];
+  const weights = new Float32Array(count);
+  for (let y = 0; y < work; y++) for (let x = 0; x < work; x++) {
+    const i = y * work + x;
+    const src = (Math.min(size - 1, Math.floor((y + 0.5) * size / work)) * size + Math.min(size - 1, Math.floor((x + 0.5) * size / work))) * 4;
+    const alpha = (data[src + 3] ?? 255) / 255;
+    for (let c = 0; c < 3; c++) residual[c]![i] = -Math.log(Math.max(0.09, ((data[src + c] ?? 255) / 255) * alpha + 1 - alpha));
+    weights[i] = 1;
+  }
+  // Contornos estruturantes recebem mais peso do que zonas uniformes.
+  for (let y = 1; y < work - 1; y++) for (let x = 1; x < work - 1; x++) {
+    const i = y * work + x;
+    const gradient = residual.reduce((sum, map) => sum + Math.abs(map[i + 1]! - map[i - 1]!) + Math.abs(map[i + work]! - map[i - work]!), 0) / 3;
+    weights[i] = 1 + Math.min(2.5, gradient * 2);
+  }
+  const smallData = new Uint8ClampedArray(count * 4);
+  for (let y = 0; y < work; y++) for (let x = 0; x < work; x++) {
+    const src = (Math.min(size - 1, Math.floor((y + 0.5) * size / work)) * size + Math.min(size - 1, Math.floor((x + 0.5) * size / work))) * 4;
+    smallData.set(data.subarray(src, src + 4), (y * work + x) * 4);
+  }
+  const layerResidual = decompose(smallData, p.layers).map(map => Float32Array.from(map, value => -Math.log(Math.max(0.09, 1 - value))));
+  const vectors = p.layers.map(layer => rgb(layer.hex).map(c => -Math.log(1 - threadAlpha(p.opacity) * (1 - c))));
+  const positions = pinPositions(pins, p.sides);
+  const current = layerResidual.map(map => {
+    let start = 0, best = -1;
+    positions.forEach((point, pin) => {
+      let score = 0;
+      for (const radius of [0.65, 0.8, 0.95]) {
+        const x = Math.round((0.5 + (point[0] - 0.5) * radius) * (work - 1));
+        const y = Math.round((0.5 + (point[1] - 0.5) * radius) * (work - 1));
+        score += map[y * work + x]!;
+      }
+      if (score > best) { best = score; start = pin; }
+    });
+    return start;
+  });
+  const previous = p.layers.map(() => -1);
+  const gap = Math.max(2, Math.floor(pins / 40));
+  for (let n = 1; n <= total; n++) {
+    let bestLayer = -1, bestPin = -1, bestScore = 1e-7;
+    for (let l = 0; l < p.layers.length; l++) {
+      const from = current[l]!;
+      const a = positions[from]!, vector = vectors[l]!, inkStrength = Math.max(...vector), layerMap = layerResidual[l]!;
+      const shortlist: { pin: number; score: number }[] = [];
       for (let q = 0; q < pins; q++) {
-        const dist = Math.min(Math.abs(q - cur), pins - Math.abs(q - cur));
-        if (dist < gap || recent.includes(q)) continue;
-        if (p.sides && Math.floor((q * p.sides) / pins) === Math.floor((cur * p.sides) / pins)) continue;
-        const x = pos[cur][0] * (size - 1), y = pos[cur][1] * (size - 1);
-        const dx = pos[q][0] * (size - 1) - x, dy = pos[q][1] * (size - 1) - y;
-        const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
-        // Amostragem uniforme para avaliar cada percurso sem percorrer todos os
-        // píxeis de centenas de candidatos. O percurso vencedor é atualizado por
-        // inteiro mais abaixo, mantendo a precisão do residual.
-        let sum = 0;
-        const samples = Math.min(72, steps + 1);
+        const distance = Math.min(Math.abs(q - from), pins - Math.abs(q - from));
+        if (distance < gap || q === previous[l]) continue;
+        if (p.sides && Math.floor(q * p.sides / pins) === Math.floor(from * p.sides / pins)) continue;
+        const b = positions[q]!;
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]) * (work - 1);
+        let gain = 0, layerGain = 0;
+        const samples = Math.min(80, Math.max(2, Math.ceil(length)));
         for (let k = 0; k < samples; k++) {
-          const t = samples === 1 ? 0 : k / (samples - 1);
-          const i = Math.round(y + dy * t) * size + Math.round(x + dx * t);
-          sum += Math.max(0, m[i]);
+          const t = (k + 0.5) / samples;
+          const i = Math.round((a[1] + (b[1] - a[1]) * t) * (work - 1)) * work + Math.round((a[0] + (b[0] - a[0]) * t) * (work - 1));
+          const layerInk = inkStrength * 0.65;
+          layerGain += weights[i]! * (2 * layerMap[i]! * layerInk - layerInk * layerInk);
+          for (let c = 0; c < 3; c++) {
+            const ink = vector[c]! * 0.65;
+            gain += weights[i]! * (2 * residual[c]![i]! * ink - ink * ink);
+          }
         }
-        const candidateScore = sum / samples;
-        if (candidateScore > score) { score = candidateScore; best = q; }
+        const score = (p.layers.length === 1 ? gain : layerGain > 0 ? layerGain + gain * 0.12 : -1) / samples * Math.sqrt(length);
+        if (score <= 0) continue;
+        shortlist.push({ pin: q, score });
       }
-      if (best < 0) break;
-      const x = pos[cur][0] * (size - 1), y = pos[cur][1] * (size - 1);
-      const dx = pos[best][0] * (size - 1) - x, dy = pos[best][1] * (size - 1) - y;
-      const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
-      for (let k = 0; k <= steps; k++) {
-        const i = Math.round(y + (dy * k) / steps) * size + Math.round(x + (dx * k) / steps);
-        m[i] = Math.max(0, m[i] - p.opacity);
+      shortlist.sort((a, b) => b.score - a.score);
+      for (const candidate of shortlist.slice(0, 6)) {
+        const b = positions[candidate.pin]!;
+        let gain = 0, layerGain = 0, coverageSum = 0;
+        chordPixels(a, b, work, (i, coverage) => {
+          coverageSum += coverage;
+          const layerInk = inkStrength * coverage;
+          layerGain += weights[i]! * (2 * layerMap[i]! * layerInk - layerInk * layerInk);
+          for (let c = 0; c < 3; c++) {
+            const ink = vector[c]! * coverage;
+            gain += weights[i]! * (2 * residual[c]![i]! * ink - ink * ink);
+          }
+        });
+        const score = (p.layers.length === 1 ? gain : layerGain > 0 ? layerGain + gain * 0.12 : -1) / Math.sqrt(Math.max(1, coverageSum));
+        if (score > bestScore) { bestScore = score; bestPin = candidate.pin; bestLayer = l; }
       }
-      yield { n: ++n, layer: p.layers[l].name, hex: p.layers[l].hex, from: cur, to: best, x1: pos[cur][0], y1: pos[cur][1], x2: pos[best][0], y2: pos[best][1] };
-      recent.push(cur); if (recent.length > 12) recent.shift();
-      cur = best;
     }
+    if (bestLayer < 0) return;
+    const from = current[bestLayer]!, a = positions[from]!, b = positions[bestPin]!, layer = p.layers[bestLayer]!, vector = vectors[bestLayer]!;
+    chordPixels(a, b, work, (i, coverage) => {
+      layerResidual[bestLayer]![i] = layerResidual[bestLayer]![i]! - Math.max(...vector) * coverage;
+      for (let c = 0; c < 3; c++) residual[c]![i] = residual[c]![i]! - vector[c]! * coverage;
+    });
+    yield { n, layer: layer.name, hex: layer.hex, from, to: bestPin, x1: a[0], y1: a[1], x2: b[0], y2: b[1] };
+    previous[bestLayer] = from;
+    current[bestLayer] = bestPin;
   }
 }

@@ -30,7 +30,7 @@ export function SettingsStep({ params, onParams, onBack, onGenerate, generating 
     const layers = PALETTES[palette];
     if (layers) update({ palette, layers });
   };
-  const recommendedLines = Math.min(85000, Math.max(1000, Math.round(params.pins * 30 * (params.layers.length > 1 ? 1.12 : 1) * (params.opacity < 0.3 ? 1.08 : 1))));
+  const recommendedLines = Math.min(15000, Math.max(1000, Math.round(params.pins * 30 * (params.layers.length > 1 ? 1.12 : 1) * (params.opacity < 0.3 ? 1.08 : 1))));
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
@@ -86,10 +86,10 @@ export function SettingsStep({ params, onParams, onBack, onGenerate, generating 
             label="Linhas totais"
             value={params.totalLines}
             min={100}
-            max={85000}
+            max={15000}
             step={1}
             onChange={(totalLines) => update({ totalLines })}
-            hint="Limite global para todas as cores, ajustável até 85 000 linhas. Também pode escrever o valor no campo numérico."
+            hint="Limite global para todas as cores, ajustável até 15 000 linhas. Também pode escrever o valor no campo numérico."
           />
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => update({ totalLines: recommendedLines })}>

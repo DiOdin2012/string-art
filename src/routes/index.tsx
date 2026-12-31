@@ -44,8 +44,8 @@ type BeforeInstallPromptEvent = Event & {
 const DEFAULT_IMAGE: ImageSettings = { zoom: 1, x: 0, y: 0, brightness: 0, contrast: 0, saturation: 0, sides: 0 };
 const DEFAULT_PARAMS: ProjectParams = {
   pins: 240,
-  totalLines: 600,
-  opacity: 0.35,
+  totalLines: 12000,
+  opacity: 0.2,
   sides: 0,
   layers: PALETTES['pb'] ?? [],
   diameterMm: 300,
@@ -90,7 +90,7 @@ function Index() {
       setLines(draft.lines);
       setHallmark(draft.hallmark);
       if (draft.lines.length > 0) {
-        const total = draft.params.totalLines ?? ((draft.params.linesPerLayer ?? 1) * draft.params.layers.length);
+        const total = Math.min(15000, draft.params.totalLines ?? ((draft.params.linesPerLayer ?? 1) * draft.params.layers.length));
         setProgress({ done: draft.lines.length, total, generated: draft.lines.length });
       }
     }).catch(() => {

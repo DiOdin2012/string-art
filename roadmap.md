@@ -1,7 +1,7 @@
-# Roadmap
+# Trabalho atual
 
-- [ ] Motor fornecido, worker e testes do algoritmo
-- [ ] Fluxo em três passos com recorte, ajustes e resultado
-- [ ] Tabela, montagem, selo e exportações
-- [ ] Rascunho em IndexedDB e PWA offline
-- [ ] Verificação de TypeScript, testes, build e 375 px
+- [ ] Reformular seleção de linhas e representação de cores com penalização do excesso de tinta.
+- [ ] Enquadrar o rosto e simplificar o fundo localmente, preservando ajustes manuais.
+- [ ] Aplicar 15 000 linhas e 500 pregos em todos os caminhos.
+- [ ] Comparar várias versões com natal.jpg (Kevin), no navegador.
+- [ ] Executar testes, verificar tipos e utilização a 375 px.

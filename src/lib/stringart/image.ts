@@ -1,3 +1,4 @@
+import { findSkinRegion, portraitMask } from './portrait';
 import { pinPositions } from './engine';
 import type { ImageSettings, ImageSource, ProcessedImage } from './types';
 
@@ -84,8 +85,8 @@ export async function processImage(source: ImageSource, settings: ImageSettings)
     data[i + 2] = channel(blue);
   }
   // Nitidez local suave para recuperar contornos finos do rosto.
-  const source = new Uint8ClampedArray(data);
-  const luminanceAt = (pixel: number) => 0.299 * (source[pixel * 4] ?? 0) + 0.587 * (source[pixel * 4 + 1] ?? 0) + 0.114 * (source[pixel * 4 + 2] ?? 0);
+  const original = new Uint8ClampedArray(data);
+  const luminanceAt = (pixel: number) => 0.299 * (original[pixel * 4] ?? 0) + 0.587 * (original[pixel * 4 + 1] ?? 0) + 0.114 * (original[pixel * 4 + 2] ?? 0);
   for (let y = 1; y < size - 1; y += 1) {
     for (let x = 1; x < size - 1; x += 1) {
       const pixel = y * size + x;
@@ -93,11 +94,37 @@ export async function processImage(source: ImageSource, settings: ImageSettings)
       const blur = (luminanceAt(pixel - 1) + luminanceAt(pixel + 1) + luminanceAt(pixel - size) + luminanceAt(pixel + size)) / 4;
       const detail = (center - blur) * 0.32;
       const offset = pixel * 4;
-      data[offset] = channel((source[offset] ?? 0) + detail);
-      data[offset + 1] = channel((source[offset + 1] ?? 0) + detail);
-      data[offset + 2] = channel((source[offset + 2] ?? 0) + detail);
+      data[offset] = channel((original[offset] ?? 0) + detail);
+      data[offset + 1] = channel((original[offset + 1] ?? 0) + detail);
+      data[offset + 2] = channel((original[offset + 2] ?? 0) + detail);
+    }
+  }
+  // Simplificar apenas no modo retrato, com transição suave e sem apagar o rosto.
+  if (settings.portrait) {
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const mask = portraitMask(x / size, y / size), offset = (y * size + x) * 4;
+      for (let c = 0; c < 3; c++) data[offset + c] = channel(255 + ((data[offset + c] ?? 255) - 255) * mask);
     }
   }
   context.putImageData(pixels, 0, 0);
   return { data, dataUrl: canvas.toDataURL('image/png'), size };
+}
+
+/** Enquadramento automático local com possibilidade de correção manual. */
+export async function focusPortrait(source: ImageSource, settings: ImageSettings): Promise<ImageSettings> {
+  const image = await loadImage(source.dataUrl);
+  const width = 256, height = Math.max(1, Math.round(width * image.naturalHeight / image.naturalWidth));
+  const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new Error('Não foi possível analisar o retrato.');
+  context.drawImage(image, 0, 0, width, height);
+  const face = findSkinRegion(context.getImageData(0, 0, width, height).data, width, height);
+  if (!face) throw new Error('Não foi possível localizar o rosto. Enquadre-o manualmente com o zoom e as posições.');
+  const crop = Math.min(Math.min(image.naturalWidth, image.naturalHeight), Math.max(face.width * image.naturalWidth * 2.5, face.height * image.naturalHeight * 2.8));
+  const zoom = Math.max(1, Math.min(3, Math.min(image.naturalWidth, image.naturalHeight) / crop));
+  const actualCrop = Math.min(image.naturalWidth, image.naturalHeight) / zoom;
+  const centerX = (face.x + face.width / 2) * image.naturalWidth;
+  const centerY = (face.y + face.height / 2) * image.naturalHeight + actualCrop * 0.1;
+  const position = (center: number, dimension: number) => dimension > actualCrop ? Math.max(-100, Math.min(100, (dimension / 2 - center) / ((dimension - actualCrop) / 2) * 100)) : 0;
+  return { ...settings, zoom, x: position(centerX, image.naturalWidth), y: position(centerY, image.naturalHeight), portrait: true };
 }

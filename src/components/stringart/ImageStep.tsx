@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Circle, Hexagon, Image as ImageIcon, Octagon, Square, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { fileToDataUrl } from '@/lib/stringart/image';
+import { fileToDataUrl, focusPortrait } from '@/lib/stringart/image';
 import type { ImageSettings, ImageSource, ProcessedImage } from '@/lib/stringart/types';
 import { RangeField } from './RangeField';
 
@@ -23,6 +23,7 @@ type ImageStepProps = {
 };
 
 export function ImageStep({ source, onSource, settings, onSettings, processed, processing, onNext }: ImageStepProps) {
+  const [focusing, setFocusing] = useState(false);
   const [error, setError] = useState('');
   const dragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const update = (patch: Partial<ImageSettings>) => onSettings({ ...settings, ...patch });
@@ -95,8 +96,15 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
             </div>
             <div className="space-y-6 rounded-2xl bg-card p-5 sm:p-6">
               <div><h2 className="text-lg font-semibold">Escolher região da fotografia</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Use o zoom e as posições para enquadrar a pessoa. A pré-visualização mostra o recorte que será processado.</p></div>
-              <Button type="button" variant="outline" className="rounded-full" onClick={() => update({ zoom: 1.5, x: -45, y: 60, brightness: 2, contrast: 24, saturation: 28 })}>Focar pessoa (retrato)</Button>
-              <p className="text-xs text-muted-foreground">Aproxima a pessoa e reduz a área ocupada pelo fundo. Pode continuar a ajustar manualmente.</p>
+              <Button type="button" variant="outline" className="rounded-full" disabled={focusing} onClick={async () => {
+                setFocusing(true); setError('');
+                try { onSettings(await focusPortrait(source, settings)); }
+                catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível enquadrar o rosto.'); }
+                finally { setFocusing(false); }
+              }}>Focar pessoa (retrato)</Button>
+              <p className="text-xs text-muted-foreground">Procura uma região de pele e aproxima o rosto, sem enviar a imagem. Confirme o enquadramento e ajuste-o se necessário.</p>
+              <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={settings.portrait ?? false} onChange={(event) => update({ portrait: event.target.checked })} />Simplificar fundo do retrato</label>
+              <p className="text-xs text-muted-foreground">Mantém a região central do rosto e suaviza o exterior. Não é uma remoção exata do fundo.</p>
               <RangeField id="zoom" label="Zoom" value={settings.zoom} min={1} max={3} step={0.05} onChange={(zoom) => update({ zoom })} display={`${settings.zoom.toFixed(2)}×`} />
               <RangeField id="position-x" label="Posição horizontal" value={settings.x} min={-100} max={100} step={1} onChange={(x) => update({ x })} />
               <RangeField id="position-y" label="Posição vertical" value={settings.y} min={-100} max={100} step={1} onChange={(y) => update({ y })} />

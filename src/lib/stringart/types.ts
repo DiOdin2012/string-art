@@ -1,7 +1,7 @@
 import type { Line, Params } from './engine';
 
 export type PaletteKey = 'pb' | 'cmyk' | 'quente';
-export type ProjectParams = Params & { diameterMm: number; palette: PaletteKey };
+export type ProjectParams = Params & { totalLines: number; diameterMm: number; palette: PaletteKey };
 export type Step = 1 | 2 | 3;
 export type GenerationStatus = 'idle' | 'running' | 'paused' | 'done' | 'cancelled' | 'error';
 export type GenerationProgress = { done: number; total: number; generated: number };
@@ -19,6 +19,7 @@ export type ImageSettings = {
   contrast: number;
   saturation: number;
   sides: number;
+  portrait?: boolean;
 };
 
 export type ProcessedImage = {
