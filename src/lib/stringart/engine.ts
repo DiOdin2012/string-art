@@ -107,7 +107,7 @@ export function* generate(data: Uint8ClampedArray, size: number, p: Params): Gen
   for (let y = 1; y < work - 1; y++) for (let x = 1; x < work - 1; x++) {
     const i = y * work + x;
     const gradient = residual.reduce((sum, map) => sum + Math.abs(map[i + 1]! - map[i - 1]!) + Math.abs(map[i + work]! - map[i - work]!), 0) / 3;
-    weights[i] = 1 + Math.min(2.5, gradient * 2);
+    weights[i] = 1 + Math.min(3.5, gradient * 8);
   }
   const smallData = new Uint8ClampedArray(count * 4);
   for (let y = 0; y < work; y++) for (let x = 0; x < work; x++) {
@@ -145,7 +145,7 @@ export function* generate(data: Uint8ClampedArray, size: number, p: Params): Gen
         const b = positions[q]!;
         const length = Math.hypot(b[0] - a[0], b[1] - a[1]) * (work - 1);
         let gain = 0, layerGain = 0;
-        const samples = Math.min(80, Math.max(2, Math.ceil(length)));
+        const samples = Math.min(144, Math.max(12, Math.ceil(length * 1.5)));
         for (let k = 0; k < samples; k++) {
           const t = (k + 0.5) / samples;
           const i = Math.round((a[1] + (b[1] - a[1]) * t) * (work - 1)) * work + Math.round((a[0] + (b[0] - a[0]) * t) * (work - 1));
@@ -161,7 +161,7 @@ export function* generate(data: Uint8ClampedArray, size: number, p: Params): Gen
         shortlist.push({ pin: q, score });
       }
       shortlist.sort((a, b) => b.score - a.score);
-      for (const candidate of shortlist.slice(0, 6)) {
+      for (const candidate of shortlist.slice(0, 8)) {
         const b = positions[candidate.pin]!;
         let gain = 0, layerGain = 0, coverageSum = 0;
         chordPixels(a, b, work, (i, coverage) => {
