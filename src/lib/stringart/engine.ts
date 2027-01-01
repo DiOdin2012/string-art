@@ -53,9 +53,9 @@ export function decompose(data: Uint8ClampedArray, layers: Layer[]): Float32Arra
   return out;
 }
 
-export const MAX_LINES = 15000;
+export const MAX_LINES = 85000;
 export const MAX_PINS = 500;
-export const WORK_SIZE = 384;
+export const WORK_SIZE = 384; // Mantém a resolução de cálculo previsível; não aumenta o custo quadrático sem benchmark.
 
 /** A mesma espessura/opacidade é usada no cálculo e em todas as exportações. */
 export function threadAlpha(opacity: number): number {
@@ -103,11 +103,19 @@ export function* generate(data: Uint8ClampedArray, size: number, p: Params): Gen
     for (let c = 0; c < 3; c++) residual[c]![i] = -Math.log(Math.max(0.09, ((data[src + c] ?? 255) / 255) * alpha + 1 - alpha));
     weights[i] = 1;
   }
-  // Contornos estruturantes recebem mais peso do que zonas uniformes.
+  // Peso estrutural P&B: gradiente Sobel da luminância ótica.
+  // O reforço é moderado para preservar contornos sem transformar a imagem num mapa de arestas.
+  const luminance = new Float32Array(count);
+  for (let i = 0; i < count; i++) luminance[i] = residual.reduce((sum, map, channel) => sum + map[i]! * [0.2126, 0.7152, 0.0722][channel]!, 0);
   for (let y = 1; y < work - 1; y++) for (let x = 1; x < work - 1; x++) {
     const i = y * work + x;
-    const gradient = residual.reduce((sum, map) => sum + Math.abs(map[i + 1]! - map[i - 1]!) + Math.abs(map[i + work]! - map[i - work]!), 0) / 3;
-    weights[i] = 1 + Math.min(2.5, gradient * 2);
+    const tl = luminance[i - work - 1]!, tc = luminance[i - work]!, tr = luminance[i - work + 1]!;
+    const ml = luminance[i - 1]!, mr = luminance[i + 1]!;
+    const bl = luminance[i + work - 1]!, bc = luminance[i + work]!, br = luminance[i + work + 1]!;
+    const gx = -tl + tr - 2 * ml + 2 * mr - bl + br;
+    const gy = -tl - 2 * tc - tr + bl + 2 * bc + br;
+    const edge = Math.hypot(gx, gy) * 0.25;
+    weights[i] = 1 + Math.min(1.8, edge * 1.35);
   }
   const smallData = new Uint8ClampedArray(count * 4);
   for (let y = 0; y < work; y++) for (let x = 0; x < work; x++) {
@@ -145,7 +153,7 @@ export function* generate(data: Uint8ClampedArray, size: number, p: Params): Gen
         const b = positions[q]!;
         const length = Math.hypot(b[0] - a[0], b[1] - a[1]) * (work - 1);
         let gain = 0, layerGain = 0;
-        const samples = Math.min(80, Math.max(2, Math.ceil(length)));
+        const samples = Math.min(160, Math.max(24, Math.ceil(length * 1.25)));
         for (let k = 0; k < samples; k++) {
           const t = (k + 0.5) / samples;
           const i = Math.round((a[1] + (b[1] - a[1]) * t) * (work - 1)) * work + Math.round((a[0] + (b[0] - a[0]) * t) * (work - 1));
@@ -161,7 +169,7 @@ export function* generate(data: Uint8ClampedArray, size: number, p: Params): Gen
         shortlist.push({ pin: q, score });
       }
       shortlist.sort((a, b) => b.score - a.score);
-      for (const candidate of shortlist.slice(0, 6)) {
+      for (const candidate of shortlist.slice(0, 8)) {
         const b = positions[candidate.pin]!;
         let gain = 0, layerGain = 0, coverageSum = 0;
         chordPixels(a, b, work, (i, coverage) => {

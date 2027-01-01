@@ -86,11 +86,11 @@ function Index() {
       setStep(draft.step);
       setSource(draft.source);
       setImageSettings(draft.image);
-      setParams({ ...draft.params, pins: Math.min(500, draft.params.pins), totalLines: Math.min(15000, draft.params.totalLines ?? ((draft.params.linesPerLayer ?? 1) * draft.params.layers.length)) });
+      setParams({ ...draft.params, pins: Math.min(500, draft.params.pins), totalLines: Math.min(85000, draft.params.totalLines ?? ((draft.params.linesPerLayer ?? 1) * draft.params.layers.length)) });
       setLines(draft.lines);
       setHallmark(draft.hallmark);
       if (draft.lines.length > 0) {
-        const total = Math.min(15000, draft.params.totalLines ?? ((draft.params.linesPerLayer ?? 1) * draft.params.layers.length));
+        const total = Math.min(85000, draft.params.totalLines ?? ((draft.params.linesPerLayer ?? 1) * draft.params.layers.length));
         setProgress({ done: draft.lines.length, total, generated: draft.lines.length });
       }
     }).catch(() => {
