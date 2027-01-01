@@ -1,7 +1,8 @@
+import type { Region } from './model';
 import type { Line, Params } from './engine';
 
 export type PaletteKey = 'pb' | 'cmyk' | 'quente';
-export type ProjectParams = Params & { diameterMm: number; palette: PaletteKey };
+export type ProjectParams = Params & { totalLines: number; diameterMm: number; palette: PaletteKey };
 export type Step = 1 | 2 | 3;
 export type GenerationStatus = 'idle' | 'running' | 'paused' | 'done' | 'cancelled' | 'error';
 export type GenerationProgress = { done: number; total: number; generated: number };
@@ -12,6 +13,8 @@ export type ImageSource = {
 };
 
 export type ImageSettings = {
+  mode?: 'portrait' | 'general' | 'detail' | 'balanced';
+  region?: Region;
   zoom: number;
   x: number;
   y: number;
@@ -25,6 +28,7 @@ export type ProcessedImage = {
   data: Uint8ClampedArray;
   dataUrl: string;
   size: number;
+  complexity: number;
 };
 
 export type Hallmark = {

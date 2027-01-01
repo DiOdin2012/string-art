@@ -17,7 +17,7 @@ function rgba(width: number, height: number, color: (x: number, y: number) => [n
 }
 
 function params(layers: Layer[]): Params {
-  return { pins: 120, linesPerLayer: 80, opacity: 0.35, sides: 0, layers };
+  return { pins: 120, totalLines: 1000, linesPerLayer: 80, opacity: 0.35, sides: 0, layers };
 }
 
 describe('motor de string art', () => {
@@ -37,6 +37,7 @@ describe('motor de string art', () => {
 
   it('representa todas as cores presentes numa imagem colorida', () => {
     const data = rgba(32, 32, (x, y) => {
+      if (x>12 && x<20 && y>12 && y<20) return [0,0,0,255];
       if (x < 16 && y < 16) return [255, 0, 0, 255];
       if (x >= 16 && y < 16) return [0, 255, 0, 255];
       if (x < 16) return [0, 0, 255, 255];

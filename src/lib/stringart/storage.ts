@@ -35,9 +35,11 @@ export async function saveDraft(draft: Draft): Promise<void> {
   const database = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
-      const request = database.transaction(STORE, 'readwrite').objectStore(STORE).put(draft, KEY);
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
+      const transaction = database.transaction(STORE, 'readwrite');
+      transaction.objectStore(STORE).put(draft, KEY);
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error ?? new Error('Rascunho não guardado.'));
+      transaction.onerror = () => reject(transaction.error);
     });
   } finally {
     database.close();

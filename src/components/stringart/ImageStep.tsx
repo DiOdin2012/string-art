@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Circle, Hexagon, Image as ImageIcon, Octagon, Square, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { fileToDataUrl } from '@/lib/stringart/image';
+import { fileToDataUrl, detectFace } from '@/lib/stringart/image';
 import type { ImageSettings, ImageSource, ProcessedImage } from '@/lib/stringart/types';
 import { RangeField } from './RangeField';
 
@@ -24,6 +24,9 @@ type ImageStepProps = {
 
 export function ImageStep({ source, onSource, settings, onSettings, processed, processing, onNext }: ImageStepProps) {
   const [error, setError] = useState('');
+  const [selecting, setSelecting] = useState(false);
+  const [notice, setNotice] = useState('');
+  const regionStart = useRef<{x:number;y:number} | null>(null);
   const dragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const update = (patch: Partial<ImageSettings>) => onSettings({ ...settings, ...patch });
 
@@ -95,8 +98,22 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
             </div>
             <div className="space-y-6 rounded-2xl bg-card p-5 sm:p-6">
               <div><h2 className="text-lg font-semibold">Escolher região da fotografia</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Use o zoom e as posições para enquadrar a pessoa. A pré-visualização mostra o recorte que será processado.</p></div>
-              <Button type="button" variant="outline" className="rounded-full" onClick={() => update({ zoom: 1.5, x: -45, y: 60, brightness: 2, contrast: 24, saturation: 28 })}>Focar pessoa (retrato)</Button>
-              <p className="text-xs text-muted-foreground">Aproxima a pessoa e reduz a área ocupada pelo fundo. Pode continuar a ajustar manualmente.</p>
+              <Button type="button" variant="outline" className="rounded-full" onClick={() => {
+                if (!processed) return;
+                void detectFace(processed.dataUrl).then((region) => {
+                  if(region){update({mode:'portrait',region});setNotice('Rosto detetado no recorte. Confirme a região.');}
+                  else {setSelecting(true);setNotice('Deteção local indisponível ou sem rosto encontrado. Arraste um retângulo sobre o rosto.');}
+                }).catch(()=>{setSelecting(true);setNotice('Não foi possível detetar o rosto. Selecione-o manualmente.');});
+              }}>Focar pessoa (retrato)</Button>
+              <p className="text-xs text-muted-foreground">Prioriza o rosto no recorte atual. A deteção só é usada quando o navegador a suporta; pode escolher a região manualmente.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" className="rounded-full" onClick={()=>setSelecting(!selecting)}>{selecting ? 'Cancelar seleção' : 'Selecionar rosto manualmente'}</Button>
+                <Button type="button" variant="outline" className="rounded-full" onClick={()=>{const {region: _region,...rest}=settings;onSettings({...rest,zoom:1,x:0,y:0});setSelecting(false);}}>Repor enquadramento</Button>
+              </div>
+              {notice && <p role="status" className="text-xs text-muted-foreground">{notice}</p>}
+              <div className="grid grid-cols-2 gap-2" aria-label="Preparação da fotografia">
+                {([{key:'portrait',name:'Retrato'},{key:'general',name:'Fotografia geral'},{key:'detail',name:'Alto detalhe'},{key:'balanced',name:'Contraste equilibrado'}] as const).map(mode=><Button key={mode.key} type="button" variant="outline" aria-pressed={(settings.mode ?? 'balanced')===mode.key} onClick={()=>update({mode:mode.key})}>{mode.name}</Button>)}
+              </div>
               <RangeField id="zoom" label="Zoom" value={settings.zoom} min={1} max={3} step={0.05} onChange={(zoom) => update({ zoom })} display={`${settings.zoom.toFixed(2)}×`} />
               <RangeField id="position-x" label="Posição horizontal" value={settings.x} min={-100} max={100} step={1} onChange={(x) => update({ x })} />
               <RangeField id="position-y" label="Posição vertical" value={settings.y} min={-100} max={100} step={1} onChange={(y) => update({ y })} />
@@ -124,10 +141,16 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
             className="relative aspect-square overflow-hidden rounded-xl bg-white"
             onPointerDown={(event) => {
               if (!source) return;
+              if(selecting){const rect=event.currentTarget.getBoundingClientRect();regionStart.current={x:(event.clientX-rect.left)/rect.width,y:(event.clientY-rect.top)/rect.height};event.currentTarget.setPointerCapture(event.pointerId);return;}
               dragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
               event.currentTarget.setPointerCapture(event.pointerId);
             }}
             onPointerMove={(event) => {
+              if(selecting && regionStart.current){
+                const rect=event.currentTarget.getBoundingClientRect(), start=regionStart.current;
+                const x=Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)), y=Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height));
+                update({mode:'portrait',region:{x:Math.min(start.x,x),y:Math.min(start.y,y),width:Math.max(.01,Math.abs(x-start.x)),height:Math.max(.01,Math.abs(y-start.y))}});return;
+              }
               const drag = dragRef.current;
               if (!drag || drag.pointerId !== event.pointerId) return;
               const rect = event.currentTarget.getBoundingClientRect();
@@ -140,20 +163,25 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
               });
             }}
             onPointerUp={(event) => {
+              regionStart.current = null;
+              if(selecting) setSelecting(false);
               dragRef.current = null;
               if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
             }}
-            onPointerCancel={() => { dragRef.current = null; }}
+            onPointerCancel={() => { dragRef.current = null; regionStart.current=null; }}
             style={{ touchAction: 'none', cursor: source ? 'grab' : 'default' }}
           >
             {source ? (
               <img
                 src={processed?.dataUrl ?? source.dataUrl}
                 alt="Pré-visualização do recorte processado. Arraste para escolher a região."
+                width={768}
+                height={768}
+                fetchPriority="high"
                 draggable={false}
                 className="h-full w-full select-none object-fill"
                 style={{
-                  clipPath: settings.sides === 0 ? 'circle(50%)' : settings.sides === 4 ? 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)' : settings.sides === 6 ? 'polygon(50% 0%, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%)' : 'polygon(50% 0%, 85.4% 14.6%, 100% 50%, 85.4% 85.4%, 50% 100%, 14.6% 85.4%, 0% 50%, 14.6% 14.6%)',
+                  clipPath: settings.sides === 0 ? 'circle(50%)' : settings.sides === 4 ? 'inset(0)' : settings.sides === 6 ? 'polygon(50% 0%, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%)' : 'polygon(50% 0%, 85.4% 14.6%, 100% 50%, 85.4% 85.4%, 50% 100%, 14.6% 85.4%, 0% 50%, 14.6% 14.6%)',
                 }}
               />
             ) : (
@@ -162,6 +190,7 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
                 <p className="text-sm">A sua imagem aparece aqui.</p>
               </div>
             )}
+            {settings.region && <div aria-label="Região prioritária" className="pointer-events-none absolute border-2 border-primary bg-primary/10" style={{left:`${settings.region.x*100}%`,top:`${settings.region.y*100}%`,width:`${settings.region.width*100}%`,height:`${settings.region.height*100}%`}} />}
             {processing && <p className="absolute inset-x-0 bottom-0 bg-white/90 p-2 text-center text-xs text-muted-foreground">A processar os pixels…</p>}
           </div>
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground">

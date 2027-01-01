@@ -1,7 +1,8 @@
-# Roadmap
+# Revisão String Art
 
-- [ ] Motor fornecido, worker e testes do algoritmo
-- [ ] Fluxo em três passos com recorte, ajustes e resultado
-- [ ] Tabela, montagem, selo e exportações
-- [ ] Rascunho em IndexedDB e PWA offline
-- [ ] Verificação de TypeScript, testes, build e 375 px
+- [x] Auditar dependências e preservar recuperação no histórico (0ff33f2).
+- [ ] Preparação da fotografia e região prioritária local/manual.
+- [ ] Motor com erro acumulado, cobertura, cores e cache limitado.
+- [ ] Renderização coerente, geometria, recomendações, rascunhos e worker.
+- [ ] Testes de qualidade, Kevin, exportações, 375 px e compilação.
+- [ ] Comparação visual com jfhjf.jpeg e dcsgvb.jpeg (referências recebidas).

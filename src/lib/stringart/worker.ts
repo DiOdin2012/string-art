@@ -27,7 +27,8 @@ function pump() {
   const batch: Line[] = [];
   let finished = false;
   try {
-    for (let i = 0; i < 32; i += 1) {
+    const deadline = performance.now() + 70;
+    for (let i = 0; i < 256 && performance.now() < deadline; i += 1) {
       const result = iterator.next();
       if (result.done) {
         finished = true;
@@ -48,7 +49,7 @@ function pump() {
 
   if (finished) {
     // O algoritmo pode parar antes do objetivo quando já não há densidade útil.
-    post({ type: 'progress', done: generated, total, generated, complete: true });
+    post({ type: 'progress', done: total, total, generated, complete: true });
     iterator = null;
     return;
   }

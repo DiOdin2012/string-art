@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+vi.mock('@/lib/pwa', () => ({registerAppServiceWorker:vi.fn()}));
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter, rootRouteId } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";

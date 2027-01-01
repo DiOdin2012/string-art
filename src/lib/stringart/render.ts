@@ -1,4 +1,5 @@
-import { pinPositions } from './engine';
+import { THREAD_WIDTH } from './model';
+import { pinPositions, framePositions } from './engine';
 import type { Line } from './engine';
 import type { Hallmark, ProjectParams } from './types';
 
@@ -46,7 +47,7 @@ export function drawArtwork(
   context.lineCap = 'round';
   context.lineJoin = 'round';
 
-  const frame = pinPositions(params.sides || 256, params.sides);
+  const frame = framePositions(params.sides);
   context.beginPath();
   frame.forEach(([x, y], index) => {
     const [px, py] = point(x, y);
@@ -58,6 +59,7 @@ export function drawArtwork(
   context.lineWidth = Math.max(1, size / 1400);
   context.stroke();
 
+  context.globalCompositeOperation = 'multiply';
   const visible = options.layer ? lines.filter((line) => line.layer === options.layer) : lines;
   for (const line of visible) {
     const isCurrent = options.currentN === line.n;
@@ -67,13 +69,13 @@ export function drawArtwork(
     context.beginPath();
     context.moveTo(x1, y1);
     context.lineTo(x2, y2);
-    const densityAlpha = Math.min(0.22, Math.max(0.035, 1800 / Math.max(1, visible.length)));
-    context.globalAlpha = isCurrent ? 1 : isFuture ? 0.035 : Math.min(params.opacity, densityAlpha);
+    context.globalAlpha = isCurrent ? 1 : isFuture ? 0.035 : params.opacity;
     context.strokeStyle = isCurrent ? '#b24c3b' : line.hex;
-    context.lineWidth = isCurrent ? Math.max(2, size / 360) : Math.max(0.55, size / 1500);
+    context.lineWidth = isCurrent ? Math.max(2, size / 360) : extent * THREAD_WIDTH;
     context.stroke();
   }
   context.globalAlpha = 1;
+  context.globalCompositeOperation = 'source-over';
 
   const pins = pinPositions(params.pins, params.sides);
   const fontSize = Math.max(9, Math.round(size * 0.012));

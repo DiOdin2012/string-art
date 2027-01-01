@@ -22,15 +22,17 @@ type SettingsStepProps = {
   onBack: () => void;
   onGenerate: () => void;
   generating: boolean;
+  complexity: number;
+  portrait: boolean;
 };
 
-export function SettingsStep({ params, onParams, onBack, onGenerate, generating }: SettingsStepProps) {
+export function SettingsStep({ params, onParams, onBack, onGenerate, generating, complexity, portrait }: SettingsStepProps) {
   const update = (patch: Partial<ProjectParams>) => onParams({ ...params, ...patch });
   const selectPalette = (palette: PaletteKey) => {
     const layers = PALETTES[palette];
     if (layers) update({ palette, layers });
   };
-  const recommendedLines = Math.min(85000, Math.max(1000, Math.round(params.pins * 30 * (params.layers.length > 1 ? 1.12 : 1) * (params.opacity < 0.3 ? 1.08 : 1))));
+  const recommendedLines = Math.min(85000, Math.max(1000, Math.round((2500 + complexity * 6500) * Math.sqrt(params.pins / 240) * Math.sqrt(params.layers.length) * (portrait ? 1.2 : 1) * (.2 / params.opacity))));
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
@@ -95,7 +97,7 @@ export function SettingsStep({ params, onParams, onBack, onGenerate, generating 
             <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => update({ totalLines: recommendedLines })}>
               Usar recomendado: {recommendedLines.toLocaleString('pt-PT')} linhas
             </Button>
-            <span className="text-xs text-muted-foreground">Estimativa calculada com base nos pregos, cores e opacidade.</span>
+            <span className="text-xs text-muted-foreground">Estimativa pela complexidade dos pixels, retrato, pregos, cores e opacidade; a geração pode terminar antes se não houver melhoria.</span>
           </div>
         </div>
         <RangeField
@@ -107,7 +109,7 @@ export function SettingsStep({ params, onParams, onBack, onGenerate, generating 
           step={0.05}
           onChange={(opacity) => update({ opacity })}
           display={params.opacity.toFixed(2)}
-          hint="Controla quanto cada linha reduz a densidade da imagem durante o cálculo."
+          hint="Absorção do fio na simulação e no desenho. Valores baixos favorecem transições suaves."
         />
         <div className="space-y-2">
           <label htmlFor="diameter" className="text-sm font-medium">Diâmetro da peça</label>

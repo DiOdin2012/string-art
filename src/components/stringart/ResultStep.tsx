@@ -28,7 +28,7 @@ export function ResultStep({ lines, params, hallmark, status, progress, error, o
   const [layer, setLayer] = useState('all');
   const [exportError, setExportError] = useState('');
   const activeLayer = layer === 'all' || params.layers.some((item) => item.name === layer) ? layer : 'all';
-  const percentage = progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0;
+  const percentage = status === 'done' ? 100 : progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0;
 
   const deliver = (blob: Blob, filename: string) => {
     setExportError('');
@@ -114,7 +114,7 @@ export function ResultStep({ lines, params, hallmark, status, progress, error, o
           ))}
         </div>
         <div className="mx-auto max-w-3xl overflow-hidden rounded-2xl border border-border bg-white">
-          <ArtworkCanvas lines={lines} params={params} layer={activeLayer === 'all' ? undefined : activeLayer} />
+          <ArtworkCanvas lines={lines} params={params} layer={activeLayer === 'all' ? undefined : activeLayer} hallmark={hallmark} />
         </div>
       </section>
 

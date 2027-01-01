@@ -44,8 +44,8 @@ type BeforeInstallPromptEvent = Event & {
 const DEFAULT_IMAGE: ImageSettings = { zoom: 1, x: 0, y: 0, brightness: 0, contrast: 0, saturation: 0, sides: 0 };
 const DEFAULT_PARAMS: ProjectParams = {
   pins: 240,
-  totalLines: 600,
-  opacity: 0.35,
+  totalLines: 6000,
+  opacity: 0.2,
   sides: 0,
   layers: PALETTES['pb'] ?? [],
   diameterMm: 300,
@@ -85,8 +85,8 @@ function Index() {
       if (!active || !draft) return;
       setStep(draft.step);
       setSource(draft.source);
-      setImageSettings(draft.image);
-      setParams({ ...draft.params, pins: Math.min(500, draft.params.pins), totalLines: Math.min(15000, draft.params.totalLines ?? ((draft.params.linesPerLayer ?? 1) * draft.params.layers.length)) });
+      setImageSettings({ ...DEFAULT_IMAGE, ...draft.image });
+      setParams({ ...draft.params, pins: Math.min(500, draft.params.pins), totalLines: Math.min(85000, draft.params.totalLines ?? ((draft.params.linesPerLayer ?? 1) * draft.params.layers.length)) });
       setLines(draft.lines);
       setHallmark(draft.hallmark);
       if (draft.lines.length > 0) {
@@ -163,10 +163,16 @@ function Index() {
   };
 
   const handleParams = (next: ProjectParams) => {
+    workerRef.current?.terminate(); workerRef.current = null;
     setParams(next);
     setLines([]);
     setStatus('idle');
     setError('');
+  };
+
+  const handleImageSettings = (next: ImageSettings) => {
+    workerRef.current?.terminate(); workerRef.current=null;
+    setImageSettings(next);setParams(current=>({...current,sides:next.sides}));setLines([]);setStatus('idle');setError('');
   };
 
   const startGeneration = async () => {
@@ -179,7 +185,9 @@ function Index() {
       workerRef.current?.terminate();
       const worker = new Worker(new URL('../lib/stringart/worker.ts', import.meta.url), { type: 'module' });
       workerRef.current = worker;
-      const total = params.totalLines;
+      const generationParams = {...params,sides:imageSettings.sides,...(imageSettings.region ? {region:imageSettings.region} : {})};
+      setParams(generationParams);
+      const total = generationParams.totalLines;
       setLines([]);
       setProgress({ done: 0, total, generated: 0 });
       setStatus('running');
@@ -213,7 +221,7 @@ function Index() {
         workerRef.current = null;
       };
       const data = new Uint8ClampedArray(image.data);
-      worker.postMessage({ type: 'start', data, size: image.size, params }, [data.buffer as ArrayBuffer]);
+      worker.postMessage({ type: 'start', data, size: image.size, params: generationParams }, [data.buffer as ArrayBuffer]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível iniciar a geração.');
       setStatus('error');
@@ -315,7 +323,7 @@ function Index() {
             source={source}
             onSource={handleSource}
             settings={imageSettings}
-            onSettings={setImageSettings}
+            onSettings={handleImageSettings}
             processed={processed}
             processing={processing}
             onNext={() => setStep(2)}
@@ -324,6 +332,8 @@ function Index() {
         {step === 2 && (
           <SettingsStep
             params={params}
+            complexity={processed?.complexity ?? 0.5}
+            portrait={imageSettings.mode === 'portrait'}
             onParams={handleParams}
             onBack={() => setStep(1)}
             onGenerate={() => void startGeneration()}
