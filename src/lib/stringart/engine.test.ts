@@ -21,8 +21,9 @@ function params(layers: Layer[]): Params {
 }
 
 describe('motor de string art', () => {
-  it('limita o pedido global a 15 000 linhas', () => {
-    expect(lineLimit({ ...params(PALETTES['pb'] ?? []), totalLines: 85000 })).toBe(15000);
+  it('permite até 85 000 linhas e limita pedidos superiores', () => {
+    expect(lineLimit({ ...params(PALETTES['pb'] ?? []), totalLines: 85000 })).toBe(85000);
+    expect(lineLimit({ ...params(PALETTES['pb'] ?? []), totalLines: 100000 })).toBe(85000);
   });
   it('limita os percursos a 500 pregos', () => {
     const data = rgba(12, 12, () => [60, 60, 60, 255]);
