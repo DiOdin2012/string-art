@@ -12,6 +12,7 @@ import { LineTable } from './LineTable';
 import { PrintSheet } from './PrintSheet';
 
 type ResultStepProps = {
+  quality: import('@/lib/stringart/quality').Quality | null;
   lines: Line[];
   params: ProjectParams;
   hallmark: Hallmark;
@@ -24,7 +25,7 @@ type ResultStepProps = {
   onBack: () => void;
 };
 
-export function ResultStep({ lines, params, hallmark, status, progress, error, onPause, onResume, onCancel, onBack }: ResultStepProps) {
+export function ResultStep({ quality, lines, params, hallmark, status, progress, error, onPause, onResume, onCancel, onBack }: ResultStepProps) {
   const [layer, setLayer] = useState('all');
   const [exportError, setExportError] = useState('');
   const activeLayer = layer === 'all' || params.layers.some((item) => item.name === layer) ? layer : 'all';
@@ -93,6 +94,11 @@ export function ResultStep({ lines, params, hallmark, status, progress, error, o
         {error && <p role="alert" className="mt-4 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
       </section>
 
+      {quality && <section aria-label="Qualidade da simulação" className="rounded-2xl border border-border p-5 text-sm">
+        <h2 className="font-semibold">Qualidade da simulação</h2>
+        <p className="mt-2">SSIM em blocos: {quality.ssim.toFixed(3)} · Erro tonal: {(quality.tonalRmse*100).toFixed(1)}% · Erro cromático: {(quality.chromaticRmse*100).toFixed(1)}% · Erro de contornos: {(quality.edgeRmse*100).toFixed(1)}%</p>
+        <p className="mt-2 text-xs text-muted-foreground">Comparação com os pixels preparados em {quality.size} × {quality.size}. SSIM maior e erros menores são melhores; não medem reconhecimento facial nem a peça física.</p>
+      </section>}
       <section className="space-y-5" aria-labelledby="artwork-title">
         <div>
           <h2 id="artwork-title" className="text-2xl font-semibold tracking-tight">Camadas sobrepostas</h2>

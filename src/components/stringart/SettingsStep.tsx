@@ -8,12 +8,14 @@ const paletteNames: Record<PaletteKey, string> = {
   pb: 'P&B',
   cmyk: 'CMYK',
   quente: 'Quente',
+  custom: 'Personalizada',
 };
 
 const paletteDescriptions: Record<PaletteKey, string> = {
   pb: 'Uma camada de preto para um desenho monocromático.',
   cmyk: 'Amarelo, magenta, ciano e preto em camadas sobrepostas.',
   quente: 'Ocre, vermelho, azul e preto para uma paleta terrosa.',
+  custom: 'Escolha até oito cores reais dos seus fios.',
 };
 
 type SettingsStepProps = {
@@ -30,7 +32,8 @@ export function SettingsStep({ params, onParams, onBack, onGenerate, generating,
   const update = (patch: Partial<ProjectParams>) => onParams({ ...params, ...patch });
   const selectPalette = (palette: PaletteKey) => {
     const layers = PALETTES[palette];
-    if (layers) update({ palette, layers });
+    if (palette === 'custom') update({palette, layers: params.layers.map((l,i)=>({...l,name:`Fio ${i+1}`}))});
+    else if (layers) update({ palette, layers });
   };
   const recommendedLines = Math.min(85000, Math.max(1000, Math.round((2500 + complexity * 6500) * Math.sqrt(params.pins / 240) * Math.sqrt(params.layers.length) * (portrait ? 1.2 : 1) * (.2 / params.opacity))));
 
@@ -48,7 +51,7 @@ export function SettingsStep({ params, onParams, onBack, onGenerate, generating,
         <h2 className="text-lg font-semibold">Paleta</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           {(Object.keys(paletteNames) as PaletteKey[]).map((key) => {
-            const layers = PALETTES[key] ?? [];
+            const layers = key==='custom' && params.palette==='custom' ? params.layers : PALETTES[key] ?? [];
             const selected = params.palette === key;
             return (
               <button
@@ -71,6 +74,17 @@ export function SettingsStep({ params, onParams, onBack, onGenerate, generating,
         </div>
       </section>
 
+      {params.palette==='custom' && <section className="space-y-3 rounded-2xl bg-card p-5" aria-label="Cores dos fios">
+        {params.layers.map((layer,index)=><div key={layer.name} className="flex items-center gap-3">
+          <label htmlFor={`thread-${index}`} className="text-sm">{layer.name}</label>
+          <input id={`thread-${index}`} type="color" value={layer.hex} onChange={event=>update({layers:params.layers.map((l,i)=>i===index?{...l,hex:event.target.value}:l)})} />
+          <span className="text-xs">{layer.hex}</span>
+        </div>)}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" disabled={params.layers.length>=8} onClick={()=>update({layers:[...params.layers,{name:`Fio ${params.layers.length+1}`,hex:'#805238'}]})}>Adicionar fio</Button>
+          <Button type="button" variant="outline" disabled={params.layers.length<=1} onClick={()=>update({layers:params.layers.slice(0,-1)})}>Remover último fio</Button>
+        </div>
+      </section>}
       <section className="space-y-7 rounded-2xl bg-card p-5 sm:p-7">
         <RangeField
           id="pins"

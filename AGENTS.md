@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## String art architecture
+- Keep local processing and worker optimization client-side; no external image services.
+- New optical-version results use the shared canonical raster for simulation and output; unversioned drafts retain the legacy renderer to avoid silently changing saved pieces.
+- Only accept segments that reduce the joint multiscale color objective; preserve independent continuous paths for each thread.

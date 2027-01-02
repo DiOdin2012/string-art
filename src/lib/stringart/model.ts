@@ -1,6 +1,6 @@
 /** Modelo ótico partilhado: fio fino, absorção multiplicativa sobre fundo branco. */
 export const THREAD_WIDTH = 1 / 900;
-export const WORK_SIZE = 320;
+export const WORK_SIZE = 384;
 export const MAX_LINES = 85000;
 export const MAX_PINS = 500;
 export type Region = { x: number; y: number; width: number; height: number };
@@ -38,7 +38,7 @@ export function paintRaster(image: Float32Array, raster: Raster, hex: string, op
   }
 }
 
-export function spatialWeights(data: Uint8ClampedArray, size: number, region?: Region): Float32Array {
+export function spatialWeights(data: Uint8ClampedArray, size: number, region?: Region, strength = 1): Float32Array {
   const luminance = new Float32Array(size * size);
   for (let i = 0; i < luminance.length; i++) luminance[i] = ((data[i * 4] ?? 255) * .299 + (data[i * 4 + 1] ?? 255) * .587 + (data[i * 4 + 2] ?? 255) * .114) / 255;
   const weights = new Float32Array(luminance.length);
@@ -53,7 +53,7 @@ export function spatialWeights(data: Uint8ClampedArray, size: number, region?: R
     if (region) {
       const rx = (x / size - region.x - region.width / 2) / Math.max(.02, region.width / 2);
       const ry = (y / size - region.y - region.height / 2) / Math.max(.02, region.height / 2);
-      priority = .3 + 3.7 * Math.exp(-1.2 * (rx * rx + ry * ry));
+      priority = 1 + strength * (-.7 + 3.7 * Math.exp(-1.2 * (rx * rx + ry * ry)));
     }
     weights[y * size + x] = priority * (1 + Math.min(3, edges * 3));
   }

@@ -1,4 +1,4 @@
-import { THREAD_WIDTH } from './model';
+import { WORK_SIZE, paintRaster, rasterize, THREAD_WIDTH } from './model';
 import { pinPositions, framePositions } from './engine';
 import type { Line } from './engine';
 import type { Hallmark, ProjectParams } from './types';
@@ -26,6 +26,26 @@ type DrawOptions = {
   showNumbers?: boolean | undefined;
   hallmark?: Hallmark | undefined;
 };
+
+type RasterState = { key: string; lines: Line[]; count: number; image: Float32Array; canvas: HTMLCanvasElement };
+const states = new WeakMap<HTMLCanvasElement, RasterState>();
+function canonicalArtwork(canvas: HTMLCanvasElement, lines: Line[], params: ProjectParams, layer?: string) {
+  const size=params.rasterSize ?? WORK_SIZE, key=`${size}:${params.opacity}:${layer ?? ''}`;
+  let state=states.get(canvas);
+  if(!state || state.key!==key || state.count>lines.length || (state.count>0 && state.lines[state.count-1]!==lines[state.count-1])){
+    const buffer=document.createElement('canvas');buffer.width=size;buffer.height=size;
+    state={key,lines,count:0,image:new Float32Array(size*size*3).fill(1),canvas:buffer};states.set(canvas,state);
+  }
+  for(let i=state.count;i<lines.length;i++){
+    const line=lines[i]!;if(layer && line.layer!==layer)continue;
+    paintRaster(state.image,rasterize([line.x1,line.y1],[line.x2,line.y2],size),line.hex,params.opacity);
+  }
+  state.count=lines.length;state.lines=lines;
+  const context=state.canvas.getContext('2d')!;
+  const pixels=context.createImageData(size,size);
+  for(let i=0;i<size*size;i++){for(let c=0;c<3;c++)pixels.data[i*4+c]=Math.round(state.image[i*3+c]!*255);pixels.data[i*4+3]=255;}
+  context.putImageData(pixels,0,0);return state.canvas;
+}
 
 export function drawArtwork(
   canvas: HTMLCanvasElement,
@@ -59,9 +79,14 @@ export function drawArtwork(
   context.lineWidth = Math.max(1, size / 1400);
   context.stroke();
 
+  const canonical=params.opticalVersion===2 && options.currentN===undefined;
+  if(canonical){
+    context.imageSmoothingEnabled=true;context.imageSmoothingQuality='high';
+    context.drawImage(canonicalArtwork(canvas,lines,params,options.layer),padding,padding,extent,extent);
+  }
   context.globalCompositeOperation = 'multiply';
   const visible = options.layer ? lines.filter((line) => line.layer === options.layer) : lines;
-  for (const line of visible) {
+  for (const line of canonical ? [] : visible) {
     const isCurrent = options.currentN === line.n;
     const isFuture = options.currentN !== undefined && line.n > options.currentN;
     const [x1, y1] = point(line.x1, line.y1);
@@ -101,10 +126,10 @@ export function drawArtwork(
     context.fillStyle = '#3f4540';
     context.textAlign = 'center';
     context.textBaseline = 'alphabetic';
-    context.font = `600 ${Math.max(20, Math.round(size * 0.014))}px ui-sans-serif, system-ui, sans-serif`;
-    context.fillText(text[0] ?? '', size / 2, size - 66, size - 80);
-    context.font = `${Math.max(16, Math.round(size * 0.011))}px ui-sans-serif, system-ui, sans-serif`;
-    context.fillText(text[1] ?? '', size / 2, size - 30, size - 80);
+    context.font = `600 ${Math.round(size * 0.014)}px ui-sans-serif, system-ui, sans-serif`;
+    context.fillText(text[0] ?? '', size / 2, size - size*.0275, size - 80);
+    context.font = `${Math.round(size * 0.011)}px ui-sans-serif, system-ui, sans-serif`;
+    context.fillText(text[1] ?? '', size / 2, size - size*.0125, size - 80);
   }
 }
 

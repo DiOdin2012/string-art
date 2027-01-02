@@ -141,9 +141,9 @@
 }
 
 @media print {
-  .app-shell {
-    display: none !important;
-  }
+  body * { visibility: hidden; }
+  .print-sheet, .print-sheet * { visibility: visible; }
+  .print-sheet { position: absolute; inset: 0; }
 
   .print-sheet {
     display: block !important;

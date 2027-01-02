@@ -3,11 +3,12 @@ import type { Line } from './engine';
 import type { WorkerRequest, WorkerResponse } from './types';
 
 const scope = self as unknown as Worker;
-let iterator: Generator<Line> | null = null;
+let iterator: ReturnType<typeof generate> | null = null;
 let paused = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let total = 0;
 let generated = 0;
+let lastQuality = 0;
 
 function post(message: WorkerResponse) {
   scope.postMessage(message);
@@ -75,7 +76,7 @@ self.onmessage = (event: MessageEvent) => {
   generated = 0;
   total = Math.min(85000, message.params.totalLines ?? ((message.params.linesPerLayer ?? 1) * message.params.layers.length));
   try {
-    iterator = generate(message.data, message.size, message.params);
+    iterator = generate(message.data, message.size, message.params, quality => {if(generated===0 || performance.now()-lastQuality>800){lastQuality=performance.now();post({type: 'quality', quality});}} );
     post({ type: 'progress', done: 0, total, generated: 0, complete: false });
     timer = setTimeout(pump, 0);
   } catch (error) {

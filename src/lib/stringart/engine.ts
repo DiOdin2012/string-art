@@ -1,8 +1,10 @@
+import { colorError, measureQuality } from './quality';
+import type { Quality } from './quality';
 import { MAX_LINES, MAX_PINS, WORK_SIZE, colorChannels, paintRaster, rasterize, spatialWeights } from './model';
 import type { Raster, Region } from './model';
 export type Layer = { name: string; hex: string };
 export type Line = { n: number; layer: string; hex: string; from: number; to: number; x1: number; y1: number; x2: number; y2: number };
-export type Params = { pins: number; totalLines?: number; region?: Region; linesPerLayer?: number; opacity: number; sides: number; layers: Layer[] };
+export type Params = { pins: number; totalLines?: number; region?: Region; priority?: number; rasterSize?: number; opticalVersion?: number; linesPerLayer?: number; opacity: number; sides: number; layers: Layer[] };
 export const PALETTES: Record<string, Layer[]> = {
   pb: [{ name: 'Preto', hex: '#111111' }],
   cmyk: [{ name: 'Amarelo', hex: '#ffed00' }, { name: 'Magenta', hex: '#ec008c' }, { name: 'Ciano', hex: '#00aeef' }, { name: 'Preto', hex: '#111111' }],
@@ -62,12 +64,12 @@ export function decompose(data: Uint8ClampedArray, layers: Layer[]): Float32Arra
 }
 
 /** Seleção incremental: só aceita traços que diminuam o erro da mistura RGB. */
-export function* generate(data: Uint8ClampedArray, size: number, p: Params): Generator<Line> {
+export function* generate(data: Uint8ClampedArray, size: number, p: Params, report?: (quality: Quality) => void): Generator<Line, Quality> {
   if (!Number.isInteger(size) || size < 2 || data.length !== size * size * 4) throw new Error('Imagem com dimensão inválida');
   const request = p.totalLines ?? ((p.linesPerLayer ?? 1) * p.layers.length);
   if (![p.pins, request, p.opacity].every(Number.isFinite) || p.pins < 3 || request < 1 || p.opacity <= 0 || p.opacity > 1 || !p.layers.length || ![0,4,6,8].includes(p.sides) || p.layers.some(l => !/^#[0-9a-f]{6}$/i.test(l.hex))) throw new Error('Parâmetros inválidos');
   const total = Math.min(MAX_LINES, Math.floor(request)), pins = Math.min(MAX_PINS, Math.floor(p.pins));
-  const work = Math.min(WORK_SIZE, size), pixels = new Uint8ClampedArray(work * work * 4);
+  const work = Math.min(p.rasterSize ?? WORK_SIZE, size), pixels = new Uint8ClampedArray(work * work * 4);
   // Média de área, sem amostras ponctuais que perdem olhos e pequenos contornos.
   for (let y = 0; y < work; y++) for (let x = 0; x < work; x++) {
     const sums = [0,0,0,0]; let count = 0;
@@ -82,9 +84,9 @@ export function* generate(data: Uint8ClampedArray, size: number, p: Params): Gen
     const alpha = (pixels[i * 4 + 3] ?? 255) / 255;
     target[i * 3 + c] = p.layers.length === 1 ? 1 - (decomposePixel(pixels, i) * alpha) : (pixels[i * 4 + c] ?? 255) / 255 * alpha + 1 - alpha;
   }
-  const weights = spatialWeights(pixels, work, p.region), positions = pinPositions(pins, p.sides);
+  const weights = spatialWeights(pixels, work, p.region, p.priority ?? 1), positions = pinPositions(pins, p.sides);
   const colors = p.layers.map(l => colorChannels(l.hex));
-  const decomposition = decompose(pixels,p.layers), transmitted = p.layers.map(()=>new Float32Array(work*work).fill(1));
+  const decomposition = decompose(pixels,p.layers);
   const current = decomposition.map(map => {
     let best=0,score=-1;
     positions.forEach(([x,y],pin)=>{let value=0;for(let r=0;r<8;r++){const px=Math.round((x+(0.5-x)*r/8)*(work-1)),py=Math.round((y+(0.5-y)*r/8)*(work-1));value+=map[py*work+px] ?? 0;}if(value>score){score=value;best=pin;}});
@@ -102,47 +104,72 @@ export function* generate(data: Uint8ClampedArray, size: number, p: Params): Gen
     }
     cache.set(key,path); cacheBytes += bytes; return path;
   };
-  const gain = (path: Raster, layer: number, stride: number) => {
-    let improvement = 0, densityGain = 0;
-    for (let k = 0; k < path.indices.length; k += stride) {
-      const pixel = path.indices[k]!, a = p.opacity * path.coverage[k]!;
-      const transmission = transmitted[layer]![pixel]!, deltaDensity = transmission * a;
-      const densityResidual = transmission - (1 - decomposition[layer]![pixel]!);
-      densityGain += weights[pixel]! * (2*densityResidual*deltaDensity-deltaDensity*deltaDensity);
-      for (let c = 0; c < 3; c++) {
-        const index = pixel * 3 + c, value = accumulated[index]!, residual = value - target[index]!;
-        const delta = value * a * (1 - colors[layer]![c]!);
-        improvement += weights[pixel]! * (2 * residual * delta - delta * delta);
-      }
+  // Blocs de 4 et 12 pixels: objectif exact sur les moyennes, sans perdre le détail fin.
+  const scales = [4,12].map(block => {
+    const width=Math.ceil(work/block), count=new Float32Array(width*width), weight=new Float32Array(width*width);
+    const original=new Float32Array(width*width*3), image=new Float32Array(width*width*3).fill(1);
+    for(let y=0;y<work;y++)for(let x=0;x<work;x++){
+      const i=y*work+x,j=Math.floor(y/block)*width+Math.floor(x/block);count[j]!++;weight[j]!+=weights[i]!;
+      for(let c=0;c<3;c++)original[j*3+c]!+=target[i*3+c]!;
     }
-    return densityGain > 0 ? (improvement + .5*densityGain) * stride : -Infinity;
+    for(let j=0;j<count.length;j++){weight[j]!/=count[j]!;for(let c=0;c<3;c++)original[j*3+c]!/=count[j]!;}
+    return {block,width,count,weight,original,image};
+  });
+  const changes = (path: Raster, layer: number, stride: number) => {
+    let improvement=0;
+    const grouped=stride===1 ? scales.map(()=>new Map<number,[number,number,number]>()) : [];
+    for(let k=0;k<path.indices.length;k+=stride){
+      const pixel=path.indices[k]!, a=p.opacity*path.coverage[k]!, offset=pixel*3;
+      const r=accumulated[offset]!-target[offset]!,g=accumulated[offset+1]!-target[offset+1]!,b=accumulated[offset+2]!-target[offset+2]!;
+      const dr=accumulated[offset]!*a*(1-colors[layer]![0]!),dg=accumulated[offset+1]!*a*(1-colors[layer]![1]!),db=accumulated[offset+2]!*a*(1-colors[layer]![2]!);
+      improvement+=weights[pixel]!*(colorError(r,g,b)-colorError(r-dr,g-dg,b-db));
+      scales.forEach((scale,index)=>{
+        const map=grouped[index];if(!map)return;
+        const j=Math.floor(Math.floor(pixel/work)/scale.block)*scale.width+Math.floor((pixel%work)/scale.block);
+        const value=map.get(j) ?? [0,0,0];value[0]+=dr;value[1]+=dg;value[2]+=db;map.set(j,value);
+      });
+    }
+    grouped.forEach((map,index)=>{const scale=scales[index]!;for(const [j,delta] of map){
+      const r=scale.image[j*3]!-scale.original[j*3]!,g=scale.image[j*3+1]!-scale.original[j*3+1]!,b=scale.image[j*3+2]!-scale.original[j*3+2]!;
+      improvement+=.35*scale.count[j]!*scale.weight[j]!*(colorError(r,g,b)-colorError(r-delta[0]/scale.count[j]!,g-delta[1]/scale.count[j]!,b-delta[2]/scale.count[j]!));
+    }});
+    return {gain:improvement*stride,grouped};
   };
+  const objective = () => {
+    let error=0;for(let i=0;i<weights.length;i++)error+=weights[i]!*colorError(accumulated[i*3]!-target[i*3]!,accumulated[i*3+1]!-target[i*3+1]!,accumulated[i*3+2]!-target[i*3+2]!);
+    for(const scale of scales)for(let i=0;i<scale.count.length;i++)error+=.35*scale.count[i]!*scale.weight[i]!*colorError(scale.image[i*3]!-scale.original[i*3]!,scale.image[i*3+1]!-scale.original[i*3+1]!,scale.image[i*3+2]!-scale.original[i*3+2]!);
+    return error;
+  };
+  report?.(measureQuality(target,accumulated,work,objective()));
   const gap = Math.max(2, Math.floor(pins / 40));
   for (let n = 0; n < total; n++) {
     let bestGain = 1e-8, winner: { layer: number; to: number; path: Raster } | null = null;
-    for (let layer = 0; layer < p.layers.length; layer++) {
+    for (let pass=0;pass<2 && !winner;pass++) for (let layer = 0; layer < p.layers.length; layer++) {
       const from = current[layer]!, shortlist: { to: number; score: number; path: Raster }[] = [];
-      const stride = n % 24 === 0 ? 1 : Math.max(1, Math.floor(pins / 160));
+      const stride = pass===1 || n % 24 === 0 ? 1 : Math.max(1, Math.floor(pins / 160));
       for (let q = (n % stride); q < pins; q += stride) {
         const distance = Math.min(Math.abs(q-from), pins-Math.abs(q-from));
         if (distance < gap || recent[layer]!.includes(q)) continue;
-        const path = getRaster(from,q), score = gain(path,layer,4);
+        const path = getRaster(from,q), score = changes(path,layer,4).gain;
         if (shortlist.length < 8 || score > shortlist[shortlist.length-1]!.score) {
           shortlist.push({to:q,score,path}); shortlist.sort((a,b)=>b.score-a.score); if(shortlist.length>8) shortlist.pop();
         }
       }
       for (const candidate of shortlist) {
-        const score = gain(candidate.path,layer,1);
+        const score = changes(candidate.path,layer,1).gain;
         if (score > bestGain) { bestGain = score; winner = {layer,to:candidate.to,path:candidate.path}; }
       }
     }
     if (!winner) break;
     const {layer,to,path} = winner, from = current[layer]!, a = positions[from]!, b = positions[to]!, color = p.layers[layer]!;
+    const update=changes(path,layer,1);
+    update.grouped.forEach((map,index)=>{const scale=scales[index]!;for(const [j,delta] of map)for(let c=0;c<3;c++)scale.image[j*3+c]!-=delta[c]!/scale.count[j]!;});
     paintRaster(accumulated,path,color.hex,p.opacity);
-    for(let k=0;k<path.indices.length;k++){const pixel=path.indices[k]!;transmitted[layer]![pixel] = transmitted[layer]![pixel]! * (1-p.opacity*path.coverage[k]!);}
     recent[layer]!.push(from); if(recent[layer]!.length>3) recent[layer]!.shift(); current[layer]=to;
+    if(n%256===255)report?.(measureQuality(target,accumulated,work,objective()));
     yield {n:n+1,layer:color.name,hex:color.hex,from,to,x1:a[0],y1:a[1],x2:b[0],y2:b[1]};
   }
+  const quality=measureQuality(target,accumulated,work,objective());report?.(quality);return quality;
 }
 function decomposePixel(data: Uint8ClampedArray, i: number) {
   return 1 - ((data[i*4] ?? 255)*.299 + (data[i*4+1] ?? 255)*.587 + (data[i*4+2] ?? 255)*.114)/255;

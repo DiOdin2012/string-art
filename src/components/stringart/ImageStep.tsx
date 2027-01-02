@@ -112,8 +112,10 @@ export function ImageStep({ source, onSource, settings, onSettings, processed, p
               </div>
               {notice && <p role="status" className="text-xs text-muted-foreground">{notice}</p>}
               <div className="grid grid-cols-2 gap-2" aria-label="Preparação da fotografia">
-                {([{key:'portrait',name:'Retrato'},{key:'general',name:'Fotografia geral'},{key:'detail',name:'Alto detalhe'},{key:'balanced',name:'Contraste equilibrado'}] as const).map(mode=><Button key={mode.key} type="button" variant="outline" aria-pressed={(settings.mode ?? 'balanced')===mode.key} onClick={()=>update({mode:mode.key})}>{mode.name}</Button>)}
+                {([{key:'portrait',name:'Retrato'},{key:'general',name:'Fotografia geral'},{key:'detail',name:'Alto detalhe'},{key:'natural',name:'Cores naturais'},{key:'contrast',name:'Contraste elevado'}] as const).map(mode=><Button key={mode.key} type="button" variant="outline" aria-pressed={(settings.mode ?? 'balanced')===mode.key} onClick={()=>update({mode:mode.key})}>{mode.name}</Button>)}
               </div>
+              <RangeField id="priority" label="Intensidade da prioridade" value={settings.priority ?? 1} min={0} max={1} step={0.05} onChange={priority=>update({priority})} hint="0 mantém o fundo com igual importância; 1 concentra os detalhes na região selecionada, sem eliminar o fundo." />
+              <p className="text-xs text-muted-foreground">O retângulo pode abranger o rosto, a pessoa inteira ou qualquer região importante. Não há deteção de olhos, nariz ou boca.</p>
               <RangeField id="zoom" label="Zoom" value={settings.zoom} min={1} max={3} step={0.05} onChange={(zoom) => update({ zoom })} display={`${settings.zoom.toFixed(2)}×`} />
               <RangeField id="position-x" label="Posição horizontal" value={settings.x} min={-100} max={100} step={1} onChange={(x) => update({ x })} />
               <RangeField id="position-y" label="Posição vertical" value={settings.y} min={-100} max={100} step={1} onChange={(y) => update({ y })} />

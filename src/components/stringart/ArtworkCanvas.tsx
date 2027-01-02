@@ -31,7 +31,12 @@ export function ArtworkCanvas({
 }: ArtworkCanvasProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (ref.current) drawArtwork(ref.current, lines, params, { size, padding, layer, currentN, showNumbers, hallmark });
+    const canvas=ref.current;if(!canvas)return;
+    const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))drawArtwork(canvas,lines,params,{size,padding,layer,currentN,showNumbers,hallmark});});
+    observer.observe(canvas);
+    const print=()=>drawArtwork(canvas,lines,params,{size,padding,layer,currentN,showNumbers,hallmark});
+    window.addEventListener('beforeprint',print);
+    return ()=>{observer.disconnect();window.removeEventListener('beforeprint',print);};
   }, [lines, params, size, padding, layer, currentN, showNumbers, hallmark]);
 
   return (

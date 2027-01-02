@@ -1,7 +1,7 @@
 import type { Region } from './model';
 import type { Line, Params } from './engine';
 
-export type PaletteKey = 'pb' | 'cmyk' | 'quente';
+export type PaletteKey = 'pb' | 'cmyk' | 'quente' | 'custom';
 export type ProjectParams = Params & { totalLines: number; diameterMm: number; palette: PaletteKey };
 export type Step = 1 | 2 | 3;
 export type GenerationStatus = 'idle' | 'running' | 'paused' | 'done' | 'cancelled' | 'error';
@@ -13,7 +13,8 @@ export type ImageSource = {
 };
 
 export type ImageSettings = {
-  mode?: 'portrait' | 'general' | 'detail' | 'balanced';
+  mode?: 'portrait' | 'general' | 'detail' | 'balanced' | 'natural' | 'contrast';
+  priority?: number;
   region?: Region;
   zoom: number;
   x: number;
@@ -54,6 +55,7 @@ export type WorkerRequest =
   | { type: 'resume' };
 
 export type WorkerResponse =
+  | { type: 'quality'; quality: import('./quality').Quality }
   | { type: 'lines'; lines: Line[] }
   | { type: 'progress'; done: number; total: number; generated: number; complete: boolean }
   | { type: 'error'; message: string };

@@ -100,17 +100,19 @@ export async function processImage(source: ImageSource, settings: ImageSettings)
     const edge=Math.abs(center-lum(i+1))+Math.abs(center-lum(i+size));complexity+=edge;
     const equalized=Math.max(0,Math.min(255,(center-low)*255/range));
     // Ajuste parcial evita destruir luz e sombras; nitidez limitada evita halos.
-    const strength=mode==='general' ? 0 : mode==='portrait' ? .2 : .3;
-    const sharpen=mode==='detail' ? .65 : .25;
+    const strength=mode==='natural' ? 0 : mode==='general' ? .08 : mode==='portrait' ? .16 : mode==='contrast' ? .4 : .22;
+    const sharpen=mode==='detail' ? .65 : mode==='natural' ? .1 : .25;
     let correction=(equalized-center)*strength + Math.max(-8,Math.min(8,(center-blur)*sharpen));
     if(mode!=='detail' && edge<12) correction+=(blur-center)*.35;
     let background=1;
     const region=settings.region;
     if(mode==='portrait' && region){
       const rx=(x/size-region.x-region.width/2)/Math.max(.02,region.width/2), ry=(y/size-region.y-region.height/2)/Math.max(.02,region.height/2);
-      background=.25+.75*Math.exp(-.65*(rx*rx+ry*ry));
+      background=1-(settings.priority ?? 1)*.45*(1-Math.exp(-.65*(rx*rx+ry*ry)));
     }
-    for(let c=0;c<3;c++){const value=(original[i*4+c] ?? 255)+correction;data[i*4+c]=channel(255-(255-value)*background);}
+    // Même facteur sur les trois canaux: préserver la teinte plutôt que déplacer les canaux séparément.
+    const factor=center>8 ? Math.max(.65,Math.min(1.5,(center+correction)/center)) : 1;
+    for(let c=0;c<3;c++){const value=(original[i*4+c] ?? 255)*factor;data[i*4+c]=channel(255-(255-value)*background);}
   }
   // Reaplica a moldura depois dos filtros para manter o exterior branco.
   context.putImageData(pixels,0,0);

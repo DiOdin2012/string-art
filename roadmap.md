@@ -1,8 +1,6 @@
-# Revisão String Art
-
-- [x] Auditar dependências e preservar recuperação no histórico (0ff33f2).
-- [ ] Preparação da fotografia e região prioritária local/manual.
-- [ ] Motor com erro acumulado, cobertura, cores e cache limitado.
-- [ ] Renderização coerente, geometria, recomendações, rascunhos e worker.
-- [ ] Testes de qualidade, Kevin, exportações, 375 px e compilação.
-- [ ] Comparação visual com jfhjf.jpeg e dcsgvb.jpeg (referências recebidas).
+# Reconstrução String Art
+- [x] Auditoria e recuperação em 0825843; medições da versão anterior.
+- [ ] Objetivo tonal/cromático multiescala, pesquisa e testes de aceitação.
+- [ ] Perfis, prioridade regulável, paletas e rascunhos compatíveis.
+- [ ] Raster partilhado, métricas, desempenho e impressão.
+- [ ] Testes Kevin/P&B/cores, browser 375 px, exportações e compilação.

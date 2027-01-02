@@ -6,6 +6,8 @@ import { HallmarkDialog } from '@/components/stringart/HallmarkDialog';
 import { ImageStep } from '@/components/stringart/ImageStep';
 import { SettingsStep } from '@/components/stringart/SettingsStep';
 import { ResultStep } from '@/components/stringart/ResultStep';
+import { WORK_SIZE } from '@/lib/stringart/model';
+import type { Quality } from '@/lib/stringart/quality';
 import { PALETTES } from '@/lib/stringart/engine';
 import type { Line } from '@/lib/stringart/engine';
 import { processImage } from '@/lib/stringart/image';
@@ -59,6 +61,7 @@ const DEFAULT_HALLMARK: Hallmark = {
 };
 
 function Index() {
+  const [quality, setQuality] = useState<Quality | null>(null);
   const [step, setStep] = useState<Step>(1);
   const [source, setSource] = useState<ImageSource | null>(null);
   const [imageSettings, setImageSettings] = useState<ImageSettings>(DEFAULT_IMAGE);
@@ -164,6 +167,7 @@ function Index() {
 
   const handleParams = (next: ProjectParams) => {
     workerRef.current?.terminate(); workerRef.current = null;
+    setQuality(null);
     setParams(next);
     setLines([]);
     setStatus('idle');
@@ -185,7 +189,9 @@ function Index() {
       workerRef.current?.terminate();
       const worker = new Worker(new URL('../lib/stringart/worker.ts', import.meta.url), { type: 'module' });
       workerRef.current = worker;
-      const generationParams = {...params,sides:imageSettings.sides,...(imageSettings.region ? {region:imageSettings.region} : {})};
+      const {region: _oldRegion,...baseParams}=params;
+      const generationParams = {...baseParams,sides:imageSettings.sides,opticalVersion:2,rasterSize:Math.min(WORK_SIZE,image.size),priority:imageSettings.priority ?? 1,...(imageSettings.region ? {region:imageSettings.region} : {})};
+      setQuality(null);
       setParams(generationParams);
       const total = generationParams.totalLines;
       setLines([]);
@@ -195,6 +201,7 @@ function Index() {
 
       worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
         const message = event.data;
+        if(message.type === 'quality'){setQuality(message.quality);return;}
         if (message.type === 'lines') {
           setLines((current) => [...current, ...message.lines]);
           return;
@@ -342,6 +349,7 @@ function Index() {
         )}
         {step === 3 && (
           <ResultStep
+            quality={quality}
             lines={lines}
             params={params}
             hallmark={hallmark}
